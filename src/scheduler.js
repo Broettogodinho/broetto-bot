@@ -2,6 +2,7 @@
 import { data, save } from './db.js'
 import { sessions } from './sessions.js'
 import { agora, tag } from './lib/utils.js'
+import { textoAgenda } from './commands/futebol.js'
 
 export function startScheduler() {
   setInterval(() => tick().catch((e) => console.error('agendador:', e.message)), 20e3)
@@ -34,6 +35,10 @@ async function tick() {
     }
     if (g.abrirgp === a.hm) uma('abrir', async () => { await bot.sock.groupSettingUpdate(jid, 'not_announcement'); await bot.sock.sendMessage(jid, { text: '🔓 Grupo aberto! Bom dia 🌞' }) })
     if (g.fechargp === a.hm) uma('fechar', async () => { await bot.sock.groupSettingUpdate(jid, 'announcement'); await bot.sock.sendMessage(jid, { text: '🔒 Grupo fechado. Até amanhã 🌙' }) })
+    if (g.agendaDiaria === a.hm) uma('agendaFut', async () => {
+      const txt = await textoAgenda(0)
+      await bot.sock.sendMessage(jid, { text: txt || '📅 Hoje não tem jogo das principais ligas. Dia de descanso 😴⚽' })
+    })
     for (const ag of g.agendas || []) if (ag.hora === a.hm) uma('ag:' + ag.id, () => bot.sock.sendMessage(jid, { text: ag.texto }))
     if (a.hm === '09:00') {
       const hoje = Object.entries(g.nivers || {}).filter(([, d]) => d === a.data).map(([u]) => u)

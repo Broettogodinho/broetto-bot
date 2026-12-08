@@ -1,4 +1,5 @@
 // Futebol: jogos do dia, ao vivo, tabela e agenda do time (API pública de placares da ESPN, sem chave)
+import config from '../../config.js'
 import { fetchJson, norm, agora } from '../lib/utils.js'
 
 const API = 'https://site.api.espn.com/apis/site/v2/sports/soccer'
@@ -84,6 +85,32 @@ async function acharTime(nome) {
   return null
 }
 
+// ---------- agenda do dia ----------
+const SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado']
+const EMOJI_LIGA = { brasileirao: '🇧🇷', serieb: '🇧🇷', copadobrasil: '🏆', libertadores: '🌎', sulamericana: '🌎', paulistao: '🇧🇷', carioca: '🇧🇷', champions: '⭐', premier: '🏴', laliga: '🇪🇸', italiano: '🇮🇹', bundesliga: '🇩🇪', frances: '🇫🇷', mls: '🇺🇸', mundial: '🌍', copadomundo: '🌍' }
+const LIGAS_AGENDA = ['brasileirao', 'copadobrasil', 'libertadores', 'sulamericana', 'serieb', 'paulistao', 'carioca', 'champions', 'premier', 'laliga', 'italiano', 'bundesliga', 'frances', 'mundial', 'copadomundo']
+
+/** texto da agenda do dia (dias: 0 hoje, 1 amanhã). Devolve null se não houver jogos. */
+export async function textoAgenda(dias = 0) {
+  const ts = Date.now() + dias * 86400e3
+  const a = agora(ts)
+  const porLiga = await Promise.all(LIGAS_AGENDA.map(async (l) => [l, await jogosDaLiga(l, dataAPI(ts))]))
+  const comJogos = porLiga.filter(([, js]) => js.length)
+  if (!comJogos.length) return null
+  const total = comJogos.reduce((n, [, js]) => n + js.length, 0)
+  const blocos = comJogos.map(([l, js]) => {
+    const canal = config.canais?.[l]
+    const linhas = js.sort((x, y) => x.hora.localeCompare(y.hora)).map((j) => {
+      if (j.estado === 'in') return `🔴 ${j.casa} *${j.gc} x ${j.gf}* ${j.fora} _(${j.detalhe})_`
+      if (j.estado === 'post') return `✅ ${j.casa} *${j.gc} x ${j.gf}* ${j.fora}`
+      return `⏰ *${j.hora}* · ${j.casa} x ${j.fora}`
+    })
+    return `${EMOJI_LIGA[l] || '🏆'} *${LIGAS[l][1].toUpperCase()}*\n${linhas.join('\n')}${canal ? `\n📺 _${canal}_` : ''}`
+  })
+  const titulo = dias === 1 ? 'AGENDA DE AMANHÃ' : 'AGENDA DO DIA'
+  return `⚽📅 *${titulo}* — ${SEMANA[a.semana]}, ${a.data}\n_${total} jogo${total > 1 ? 's' : ''} · horário de Brasília_\n\n${blocos.join('\n\n')}\n\n_📺 canais por campeonato, podem mudar. Placar ao vivo: /aovivo_`
+}
+
 export default [
   {
     name: 'jogos', aliases: ['jogoshoje', 'placar', 'placares', 'futebol'], cat: 'futebol', lento: true,
@@ -164,6 +191,29 @@ export default [
         ult.length ? `\n*Últimos resultados*\n${ult.reverse().map(fmtUlt).join('\n')}` : '',
         '\n_horário de Brasília_',
       ].filter(Boolean).join('\n'))
+    },
+  },
+  {
+    name: 'agenda', aliases: ['agendadodia', 'agendafutebol', 'jogosnatv', 'ondeassistir'], cat: 'futebol', lento: true,
+    uso: 'agenda [amanha]', desc: 'agenda do dia: todos os jogos em ordem de horário e onde costuma passar',
+    run: async (ctx) => {
+      const dias = norm(ctx.args[0]) === 'amanha' ? 1 : 0
+      const txt = await textoAgenda(dias)
+      return ctx.reply(txt || `📅 Não tem jogo das principais ligas ${dias ? 'amanhã' : 'hoje'} 😴\nTente */agenda amanha*`)
+    },
+  },
+  {
+    name: 'agendadiaria', aliases: ['autoagenda'], cat: 'futebol', grupo: true, admin: true,
+    uso: 'agendadiaria 08:00|off', desc: 'o bot posta a agenda do dia sozinho todo dia nesse horário (admins)',
+    run: async (ctx) => {
+      const { validaHora, fmtHora } = await import('../lib/utils.js')
+      const { save } = await import('../db.js')
+      const v = (ctx.args[0] || '').toLowerCase()
+      if (v === 'off') { ctx.g.agendaDiaria = null; save(); return ctx.reply('📅 Agenda diária desligada.') }
+      if (!validaHora(v)) return ctx.reply(`Use: */agendadiaria 08:00* (ou off)\nAgora: ${ctx.g.agendaDiaria || 'desligada'}`)
+      ctx.g.agendaDiaria = fmtHora(v)
+      save()
+      return ctx.reply(`📅 Combinado! Todo dia às *${ctx.g.agendaDiaria}* eu posto a agenda dos jogos aqui. ⚽`)
     },
   },
   {

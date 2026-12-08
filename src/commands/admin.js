@@ -316,7 +316,7 @@ const cmds = [
         `${s(g.autosticker)} autosticker`, `${s(g.antiapagar)} anti-apagar`, `${s(g.antieditar)} anti-editar`, `${s(g.soadm)} só admins`,
         `${s(g.brincadeiras)} brincadeiras`, `${s(g.rage)} modo rage${g.rage && g.rageExtra ? ` (+${g.rageExtra}%)` : ''}`, `🚫 anti: ${antis.join(', ') || 'nada'}`,
         `⚠️ adv máx: ${g.maxadv} · ⏱️ intervalo: ${g.tempocmd}s · 🔇 mutados: ${g.mutados.length}`,
-        `⏰ abre: ${g.abrirgp || '-'} · fecha: ${g.fechargp || '-'} · 📅 agendas: ${g.agendas.length}`,
+        `⏰ abre: ${g.abrirgp || '-'} · fecha: ${g.fechargp || '-'} · 📅 agendas: ${g.agendas.length} · ⚽ agenda do dia: ${g.agendaDiaria || 'off'}`,
       ].join('\n'))
     },
   },

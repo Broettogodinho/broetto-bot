@@ -16,6 +16,7 @@ const MAIS_USADOS = [
   ['💘', 'ship @pessoa @pessoa', 'quem combina com quem'],
   ['🎮', 'forca', 'jogo da forca no grupo'],
   ['🍾', 'vod', 'verdade ou desafio'],
+  ['📅', 'agenda', 'agenda do dia: jogos, horários e onde passa'],
   ['⚽', 'jogos', 'jogos de hoje com placar ao vivo'],
   ['📰', 'noticias', 'principais notícias do momento'],
   ['📢', 'marcar seu aviso', 'marca todo mundo (só admins)'],

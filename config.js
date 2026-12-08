@@ -41,6 +41,23 @@ export default {
   // ex.: gifs: { beijar: ['https://.../beijo1.mp4'] }
   gifs: {},
 
+  // /agenda: onde costuma passar cada campeonato (direitos mudam — confira e edite à vontade)
+  canais: {
+    brasileirao: 'Globo, SporTV, Premiere, Record e CazéTV',
+    copadobrasil: 'Globo, SporTV e Premiere',
+    libertadores: 'Globo, ESPN e Paramount+',
+    sulamericana: '',
+    serieb: '',
+    champions: '',
+    premier: '',
+    laliga: '',
+    italiano: '',
+    bundesliga: '',
+    frances: '',
+    paulistao: '',
+    carioca: '',
+  },
+
   // Limites
   maxVideoSeg: 30,
   maxDownloadMB: 60,
