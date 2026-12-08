@@ -12,6 +12,20 @@ export const TIPOS_ANTI = {
   enquete: ['pollCreationMessage', 'pollCreationMessageV2', 'pollCreationMessageV3'], trava: [], gif: [], botao: ['buttonsMessage', 'listMessage', 'templateMessage', 'interactiveMessage'],
 }
 
+// xingamentos que contam para /loveadm e /lovebot
+const OFENSAS = ['burro', 'burra', 'idiota', 'imbecil', 'otario', 'otaria', 'babaca', 'escroto', 'escrota', 'lixo', 'inutil', 'nojento', 'nojenta',
+  'corno', 'corna', 'chato', 'chata', 'feio', 'feia', 'merda', 'bosta', 'cuzao', 'arrombado', 'arrombada', 'fdp', 'vsf', 'vtnc', 'tnc',
+  'desgracado', 'desgracada', 'vagabundo', 'vagabunda', 'palhaco', 'ridiculo', 'ridicula', 'trouxa', 'lerdo', 'lerda', 'mongol',
+  'filho da puta', 'vai se foder', 'vai se fuder', 'vai tomar no cu', 'toma no cu', 'cala a boca', 'pau no cu', 'puta', 'porra', 'caralho']
+export function temOfensa(texto) {
+  const t = ` ${norm(texto).replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ')} `
+  return OFENSAS.some((o) => t.includes(` ${o} `) || (!o.includes(' ') && t.includes(` ${o}s `)))
+}
+
+// /antibot: memória das últimas mensagens de comando (para detectar quem responde comandos dos outros na hora)
+const ultimosComandos = new Map() // id da msg -> { t, autor }
+const suspeitas = new Map() // jid|autor -> nº de vezes
+
 const RE_LINK = /((https?:\/\/|www\.)[^\s]+|chat\.whatsapp\.com\/[^\s]+|\b[a-z0-9-]{2,}\.(com|net|org|br|io|me|ly|gg|tv|xyz|app|site|link|info|online)(\/[^\s]*)?)/gi
 
 // avisa (no máximo 1x por hora por grupo) que uma proteção está ligada mas o bot não é admin
@@ -42,6 +56,47 @@ export async function guard(ctx) {
   }
 
   if (g.mutados.some((x) => sameUser(x, sender))) { await apagar(); return true }
+
+  // anti-bot: remove outros bots do grupo
+  if (g.antibot) {
+    if (/^[/!.#]\w/.test(body)) {
+      ultimosComandos.set(m.key.id, { t: Date.now(), autor: sender })
+      if (ultimosComandos.size > 500) ultimosComandos.delete(ultimosComandos.keys().next().value)
+    }
+    const TIPOS_BOT = ['buttonsMessage', 'listMessage', 'templateMessage', 'interactiveMessage', 'buttonsResponseMessage']
+    let motivo = null
+    if (TIPOS_BOT.includes(type)) motivo = 'mandou mensagem com botões/lista (coisa de bot)'
+    else if (/^BAE5[0-9A-F]{12}$/.test(m.key.id || '')) motivo = 'usa biblioteca de bot'
+    else if (ctx.quoted) {
+      const cmd = ultimosComandos.get(ctx.quoted.key.id)
+      if (cmd && !sameUser(cmd.autor, sender) && Date.now() - cmd.t < 3000) {
+        const k = jid + '|' + sender
+        const n = (suspeitas.get(k) || 0) + 1
+        suspeitas.set(k, n)
+        if (n >= 2) { motivo = 'responde comandos dos outros na hora (coisa de bot)'; suspeitas.delete(k) }
+      }
+    }
+    if (motivo) {
+      await apagar()
+      await ctx.send(`🤖🚫 *Anti-bot:* ${tag(sender)} parece ser outro bot (${motivo}). Removendo.`, [sender])
+      await remover()
+      return true
+    }
+  }
+
+  // amor aos admins e ao bot: xingou → apaga + advertência
+  if ((g.loveadm || g.lovebot) && body && temOfensa(body)) {
+    const alvos = [...ctx.mentions, ctx.quoted?.sender].filter(Boolean)
+    const ehBot = (x) => bot.ids().some((i) => sameUser(i, x))
+    const t = ` ${norm(body)} `
+    const xingouBot = g.lovebot && (alvos.some(ehBot) || !!ctx.quoted?.key?.fromMe || / (bot|robo|broetto) /.test(t))
+    const xingouAdm = g.loveadm && !xingouBot && (alvos.some((x) => !ehBot(x) && findParticipant(ctx.meta, [x])?.admin) || / (adm|adms|admin|admins|administrador|administradores) /.test(t))
+    if (xingouBot || xingouAdm) {
+      await apagar()
+      await advertir(ctx, sender, xingouBot ? '🤖 xingou o bot. Aqui a gente ama o bot! 💖' : '🛡️ xingou um admin. Aqui a gente ama os ADMs! 💖')
+      return true
+    }
+  }
 
   // anti-link
   if (g.antilink !== 'off' && body) {

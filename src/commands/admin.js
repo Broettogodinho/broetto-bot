@@ -312,7 +312,7 @@ const cmds = [
         `ℹ️ *${meta.subject}*`, `👥 ${meta.participants.length} membros · 🛡️ ${meta.participants.filter((p) => p.admin).length} admins`,
         `🤖 Sou admin: ${s(ctx.isBotAdmin)}`, '',
         `${s(g.bot)} bot ligado`, `${s(g.antilink !== 'off')} anti-link (${g.antilink})`, `${s(g.antifake)} anti-fake`, `${s(g.antipalavra)} anti-palavrão`,
-        `${s(g.antiflood)} anti-flood`, `${s(g.captcha)} captcha`, `${s(g.bemvindo.on)} boas-vindas`, `${s(g.saida.on)} aviso de saída`,
+        `${s(g.antiflood)} anti-flood`, `${s(g.antibot)} anti-bot`, `${s(g.loveadm)} love ADM`, `${s(g.lovebot)} love bot`, `${s(g.captcha)} captcha`, `${s(g.bemvindo.on)} boas-vindas`, `${s(g.saida.on)} aviso de saída`,
         `${s(g.autosticker)} autosticker`, `${s(g.antiapagar)} anti-apagar`, `${s(g.antieditar)} anti-editar`, `${s(g.soadm)} só admins`,
         `${s(g.brincadeiras)} brincadeiras`, `${s(g.rage)} modo rage${g.rage && g.rageExtra ? ` (+${g.rageExtra}%)` : ''}`, `🚫 anti: ${antis.join(', ') || 'nada'}`,
         `⚠️ adv máx: ${g.maxadv} · ⏱️ intervalo: ${g.tempocmd}s · 🔇 mutados: ${g.mutados.length}`,
@@ -340,6 +340,9 @@ const cmds = [
       return ctx.reply(`😡 *MODO RAGE LIGADO*\nMarca eu ou responde minha mensagem pra ver o que acontece. 🤬${ctx.g.rageExtra ? `\nE ainda vou me meter em ${ctx.g.rageExtra}% das conversas, caralho.` : ''}`)
     },
   }),
+  A({ name: 'loveadm', uso: 'loveadm on|off', desc: 'apaga e dá advertência em quem xingar um admin', run: (ctx) => onoff((ctx.cmd = 'loveadm', ctx), 'loveadm', '🛡️💖 Love ADM', { extra: 'Quem xingar admin leva advertência e tem a mensagem apagada.' }) }),
+  A({ name: 'lovebot', uso: 'lovebot on|off', desc: 'apaga e dá advertência em quem xingar o bot', run: (ctx) => onoff((ctx.cmd = 'lovebot', ctx), 'lovebot', '🤖💖 Love Bot', { extra: 'Quem xingar o bot leva advertência e tem a mensagem apagada.' }) }),
+  A({ name: 'antibot', uso: 'antibot on|off', desc: 'remove do grupo qualquer outro bot que aparecer', run: (ctx) => onoff((ctx.cmd = 'antibot', ctx), 'antibot', '🤖🚫 Anti-bot', { extra: `Detecto bot por: mensagens com botões/lista, biblioteca de bot ou responder comandos dos outros na hora.${ctx.isBotAdmin ? '' : '\n⚠️ Preciso ser admin pra remover.'}` }) }),
   { name: 'ativarbot', cat: 'admin', grupo: true, escondido: true, desc: 'ativa o bot no grupo (marcando o bot)', run: (ctx) => ctx.reply('✅ Já estou ativo neste grupo. Mande */menu*.') },
 ]
 

@@ -10,6 +10,7 @@ import { pick, norm, num, tag, bare, sameUser, findParticipant, dur, isPn } from
 import { ROAST, RAGE, respostaRage } from './lib/content.js'
 import { imageToWebp, videoToWebp, addExif } from './lib/media.js'
 import { logger } from './bot.js'
+import { donoJid, registrarRepasse } from './commands/dono.js'
 
 const cooldown = new Map()
 
@@ -129,6 +130,7 @@ export async function handleMessage(bot, m) {
   }
 
   if (!prefixo || !cmdNome) {
+    if (!isGroup && !m.key.fromMe && !isDono) await repassarAoDono(ctx)
     if (isGroup && !g.bot) return
     const game = games.get(jid)
     if (game && body) await game.onMsg(ctx).catch((e) => console.error('jogo:', e))
@@ -242,4 +244,18 @@ function erroAmigavel(e, nome, ctx) {
   if (/HTTP 4\d\d|HTTP 5\d\d/.test(msg)) return '🌐 O site que eu uso pra isso não respondeu. Tenta de novo mais tarde.'
   if (/Input buffer|unsupported image|corrupt|Invalid data/i.test(msg)) return '🖼️ Não consegui ler essa mídia. Tenta mandar de novo (ou outro arquivo).'
   return `⚠️ Deu ruim no /${nome}. Tenta de novo; se continuar, avise o dono.\n_(${msg.slice(0, 120)})_`
+}
+
+/** pessoa com conversa aberta pelo /enviar respondeu no privado → repassa ao dono */
+async function repassarAoDono(ctx) {
+  const conv = [ctx.sender, ctx.senderAlt].filter(Boolean).map((j) => data.conversas?.[bare(j)]).find(Boolean)
+  const dono = donoJid()
+  if (!conv || conv.ate < Date.now() || !dono) return
+  const pessoa = ctx.senderPhone ? ctx.senderPhone + '@s.whatsapp.net' : ctx.sender
+  const r = await ctx.sock.sendMessage(dono, { text: `💬 *${ctx.nome}* (+${num(pessoa)}) respondeu:\n\n${ctx.body || '[mídia abaixo]'}\n\n↩️ Responda ESTA mensagem com */r sua resposta*` })
+  if (r?.key?.id) registrarRepasse(r.key.id, pessoa)
+  if (!ctx.body || ctx.type !== 'conversation' && ctx.type !== 'extendedTextMessage') {
+    const f = await ctx.sock.sendMessage(dono, { forward: ctx.m }).catch(() => null)
+    if (f?.key?.id) registrarRepasse(f.key.id, pessoa)
+  }
 }
