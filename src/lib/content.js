@@ -378,3 +378,29 @@ export function respostaCute(texto, nome) {
   const lista = CUTE_CONTEXTO[tipo]
   return lista[Math.floor(Math.random() * lista.length)].replaceAll('{nome}', n)
 }
+
+// Modo normal (sem rage/cute): quando chamam "bot", "broetto", "robô" no meio da conversa
+export const NORMAL_CONTEXTO = {
+  saudacao: ['Fala, {nome}! 👋 Precisa de algo? Manda /menu', 'Opa, {nome}! Tô por aqui 🤖', 'Salve, {nome}! Bora? Digita /menu pra ver o que eu faço', 'E aí, {nome}! 😎'],
+  pergunta: ['Boa pergunta, {nome} 🤔 Dá uma olhada no /menu que talvez eu tenha um comando pra isso', 'Hmm, {nome}, essa eu não sei de cabeça. Tenta /wiki ou /noticias 📚', 'Não sei te responder isso, {nome} 😅 Mas no /menu tem bastante coisa', '{nome}, se for sobre jogo, tenta /jogos ou /agenda ⚽'],
+  xingou: ['Olha a boca, {nome} 😅', 'Calma, {nome}, respira 😮‍💨', 'Eita, {nome}, tá nervoso? 😬', 'Menos, {nome}, menos 🤐'],
+  elogio: ['Valeu, {nome}! 😎🤖', 'Tamo junto, {nome}! 🤝', 'Obrigado, {nome}! Faço o que posso 🦾', 'É nóis, {nome}! 💪'],
+  risada: ['KKKKK {nome} 😂', 'Rindo de quê, {nome}? 👀', 'kkkkk tá feliz hoje, {nome} 😄'],
+  desculpa: ['De boa, {nome} 👍', 'Tranquilo, {nome}, já passou 😉'],
+  triste: ['Força, {nome} 💪 Se quiser desabafar, chama alguém de confiança', 'Ei, {nome}, vai ficar tudo bem 🤝'],
+  outro: ['Me chamou, {nome}? 👀', 'Tô aqui, {nome}! Manda /menu pra ver tudo que eu faço 🤖', 'Opa, falaram de mim? 😏', 'Presente, {nome}! 🙋‍♂️', '{nome}, se precisar de mim é só usar um comando. /menu 📋'],
+}
+export function respostaNormal(texto, nome) {
+  const t = (texto || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+  const n = (nome || 'parça').split(' ')[0]
+  let tipo = 'outro'
+  if (/\b(triste|chatead[oa]|sozinh[oa]|deprimid[oa]|ansios[oa])\b/.test(t)) tipo = 'triste'
+  else if (/(obrigad|valeu|vlw|brabo|top|melhor bot|bom demais|parabens|amo)/.test(t)) tipo = 'elogio'
+  else if (/\b(porra|caralho|merda|bosta|pqp|krl|crl|vsf|vtnc|fdp)\b/.test(t)) tipo = 'xingou'
+  else if (/(desculpa|foi mal|perdao)/.test(t)) tipo = 'desculpa'
+  else if (/(k{3,}|haha|hehe|rsrs)/.test(t)) tipo = 'risada'
+  else if (/\?\s*$/.test(t)) tipo = 'pergunta'
+  else if (/\b(bom dia|boa tarde|boa noite|oi|ola|eae|e ai|salve|fala|opa)\b/.test(t)) tipo = 'saudacao'
+  const l = NORMAL_CONTEXTO[tipo]
+  return l[Math.floor(Math.random() * l.length)].replaceAll('{nome}', n)
+}

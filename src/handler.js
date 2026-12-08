@@ -3,11 +3,11 @@ import { getContentType, normalizeMessageContent, downloadMediaMessage, jidNorma
 import config from '../config.js'
 import { data, group, user, membro, save } from './db.js'
 import { comandos } from './commands/index.js'
-import { guard, onDeleteOrEdit } from './guards.js'
+import { guard, onDeleteOrEdit, chamouBot } from './guards.js'
 import { games } from './games.js'
 import { electedBot } from './sessions.js'
 import { pick, norm, num, tag, bare, sameUser, findParticipant, dur, isPn } from './lib/utils.js'
-import { ROAST, RAGE, respostaRage, respostaCute, CUTE_PREFIXO } from './lib/content.js'
+import { ROAST, RAGE, respostaRage, respostaCute, respostaNormal, CUTE_PREFIXO } from './lib/content.js'
 import { aprender, fraseAprendida } from './lib/aprender.js'
 import { imageToWebp, videoToWebp, addExif } from './lib/media.js'
 import { logger } from './bot.js'
@@ -178,19 +178,22 @@ async function extras(ctx) {
   const { g, body, type } = ctx
   // modo rage "como gente": responde quem marca o bot ou responde uma mensagem dele
   // (e, se configurado, uma % das outras mensagens)
-  const modo = g.rage ? 'rage' : g.cute ? 'cute' : null
-  const falouComigo = ctx.mentions.some((x) => ctx.bot.ids().some((i) => sameUser(i, x))) || !!ctx.quoted?.key?.fromMe
+  const modo = g.rage ? 'rage' : g.cute ? 'cute' : g.interagir !== false ? 'normal' : null
+  // fala com o bot: marcou, respondeu mensagem dele ou chamou pelo nome (bot, broetto, robô)
+  const falouComigo = ctx.mentions.some((x) => ctx.bot.ids().some((i) => sameUser(i, x))) || !!ctx.quoted?.key?.fromMe || chamouBot(body)
   // aprende frases novas (rage/cute) com a conversa do grupo
   if (!games.has(ctx.jid)) try { aprender(ctx, { falouComigo }) } catch (e) { console.error('aprender:', e.message) }
   if (modo && !ctx.m.key.fromMe && !games.has(ctx.jid)) {
-    const extra = ((modo === 'rage' ? g.rageExtra : g.cuteExtra) ?? 0) / 100
+    const extra = (modo === 'rage' ? g.rageExtra : modo === 'cute' ? g.cuteExtra : 0) / 100 || 0
     const agora = Date.now()
     const k = ctx.jid + ctx.sender
-    if ((falouComigo || Math.random() < extra) && agora - (rageUltimo.get(k) || 0) > 2500) {
+    if ((falouComigo || Math.random() < extra) && agora - (rageUltimo.get(k) || 0) > (modo === 'normal' ? 15e3 : 2500)) {
       rageUltimo.set(k, agora)
       await ctx.bot.sock.sendPresenceUpdate?.('composing', ctx.jid).catch?.(() => {})
       await new Promise((r) => setTimeout(r, 800 + Math.random() * 1500))
-      await ctx.reply(fraseAprendida(modo, ctx.body, ctx.nome) || (modo === 'rage' ? respostaRage(ctx.body, ctx.nome) : respostaCute(ctx.body, ctx.nome)))
+      const resp = modo === 'normal' ? respostaNormal(ctx.body, ctx.nome)
+        : fraseAprendida(modo, ctx.body, ctx.nome) || (modo === 'rage' ? respostaRage(ctx.body, ctx.nome) : respostaCute(ctx.body, ctx.nome))
+      await ctx.reply(resp)
       return
     }
   }

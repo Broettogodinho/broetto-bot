@@ -4,6 +4,7 @@ import { data, group, membro, botCfg, save } from './db.js'
 import { electedBot } from './sessions.js'
 import { tag, num, norm, sameUser, findParticipant, phoneOf, pick } from './lib/utils.js'
 import { PALAVROES } from './lib/content.js'
+import { temGiria } from './lib/aprender.js'
 import config from '../config.js'
 
 export const TIPOS_ANTI = {
@@ -21,6 +22,17 @@ export function temOfensa(texto) {
   const t = ` ${norm(texto).replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ')} `
   return OFENSAS.some((o) => t.includes(` ${o} `) || (!o.includes(' ') && t.includes(` ${o}s `)))
 }
+
+// Ofensa de verdade (chamar alguém de algo), sem contar palavrão solto ("porra", "caralho", "merda"...)
+const SO_PALAVRAO = new Set(['merda', 'bosta', 'porra', 'caralho', 'puta'])
+const OFENSAS_REAIS = OFENSAS.filter((o) => !SO_PALAVRAO.has(o))
+export function temOfensaReal(texto) {
+  const t = ` ${norm(texto).replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ')} `
+  return OFENSAS_REAIS.some((o) => t.includes(` ${o} `) || (!o.includes(' ') && t.includes(` ${o}s `))) || temGiria(t)
+}
+// chamaram o bot pelo nome? ("bot", "broetto", "robô"...)
+export const RE_NOME_BOT = /(^|[^a-z])(bot|botzinho|broetto|broettobot|robo|robozinho|robot)([^a-z]|$)/
+export const chamouBot = (texto) => RE_NOME_BOT.test(norm(texto || ''))
 
 // /antibot: memória das últimas mensagens de comando (para detectar quem responde comandos dos outros na hora)
 const ultimosComandos = new Map() // id da msg -> { t, autor }
@@ -98,6 +110,16 @@ export async function guard(ctx) {
     }
   }
 
+  // ofendeu o bot (marcou, respondeu ou chamou de bot/broetto/robô) → advertência
+  // Vale sempre, menos com /rage ligado (lá xingar o bot faz parte da zoeira). Palavrão solto não conta.
+  if (g.advbot !== false && !g.rage && body && !body.startsWith('/')) {
+    const comBot = ctx.mentions.some((x) => bot.ids().some((i) => sameUser(i, x))) || !!ctx.quoted?.key?.fromMe || chamouBot(body)
+    if (comBot && temOfensaReal(body)) {
+      await advertir(ctx, sender, '🤖 ofendeu o bot')
+      return true
+    }
+  }
+
   // anti-link
   if (g.antilink !== 'off' && body) {
     const links = body.match(RE_LINK) || []
@@ -165,11 +187,18 @@ export async function advertir(ctx, alvo, motivo = '') {
   if (mb.adv >= g.maxadv) {
     mb.adv = 0
     save()
-    await ctx.send(`⛔ ${tag(alvo)} chegou a ${g.maxadv} advertências e foi removido.${motivo ? `\nMotivo: ${motivo}` : ''}`, [alvo])
+    await ctx.send(`⛔ ${tag(alvo)} chegou a ${g.maxadv} advertências e foi removido do grupo.${motivo ? `\nÚltimo motivo: ${motivo}` : ''}\n(As advertências dele foram zeradas.)`, [alvo])
     if (ctx.isBotAdmin) await bot.sock.groupParticipantsUpdate(jid, [alvo], 'remove').catch(() => {})
     else await precisoAdmin(ctx, 'remover pessoas')
   } else {
-    await ctx.send(`⚠️ ${tag(alvo)} recebeu advertência (${mb.adv}/${g.maxadv})${motivo ? `\nMotivo: ${motivo}` : ''}`, [alvo])
+    const faltam = g.maxadv - mb.adv
+    await ctx.send(
+      `⚠️ ${tag(alvo)} recebeu uma advertência (${mb.adv}/${g.maxadv})${motivo ? `\nMotivo: ${motivo}` : ''}\n\n` +
+        `📌 *Como funciona:* cada advertência fica registrada. Com ${g.maxadv} advertências a pessoa é *removida do grupo* automaticamente.\n` +
+        `${faltam === 1 ? '🚨 *Mais uma e você sai!*' : `Faltam ${faltam} pra remoção.`}\n` +
+        `Só um admin tira advertência (/rmadv ou /zeraradv). Veja as suas com /advs`,
+      [alvo],
+    )
   }
 }
 

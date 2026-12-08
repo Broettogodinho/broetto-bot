@@ -12,6 +12,12 @@ const onoff = (ctx, campo, rotulo, { extra } = {}) => {
   return ctx.reply(`${rotulo} ${v === 'on' ? 'ligado ✅' : 'desligado ❌'}${extra && v === 'on' ? '\n' + extra : ''}`)
 }
 const A = (o) => ({ cat: 'admin', grupo: true, admin: true, ...o })
+function zerarTodas(ctx) {
+  const l = Object.values(ctx.g.membros).filter((m) => m.adv > 0)
+  for (const m of l) m.adv = 0
+  save()
+  return ctx.reply(l.length ? `🕊️ *Anistia geral!* Zerei as advertências de ${l.length} pessoa(s). Todo mundo começa do zero.` : 'Ninguém tinha advertência 😇')
+}
 const alvos = (ctx) => [...new Set([...ctx.mentions, ctx.quoted?.sender].filter(Boolean))]
 const banghostPendente = new Map()
 
@@ -97,7 +103,10 @@ const cmds = [
     },
   }),
   A({ name: 'rmadv', uso: 'rmadv @', desc: 'tira uma advertência', run: (ctx) => { const a = ctx.alvo(); if (!a) return ctx.reply('Use: /rmadv @'); const mb = membro(ctx.g, a); mb.adv = Math.max(0, mb.adv - 1); save(); return ctx.reply(`✅ ${tag(a)} agora tem ${mb.adv}/${ctx.g.maxadv}`, { mentions: [a] }) } }),
-  A({ name: 'zeraradv', uso: 'zeraradv @', desc: 'zera as advertências', run: (ctx) => { const a = ctx.alvo(); if (!a) return ctx.reply('Use: /zeraradv @'); membro(ctx.g, a).adv = 0; save(); return ctx.reply(`✅ Advertências de ${tag(a)} zeradas.`, { mentions: [a] }) } }),
+  A({ name: 'zeraradv', uso: 'zeraradv @ | todos', desc: 'zera as advertências de alguém (ou de todos)', run: (ctx) => { if (['todos', 'geral', 'all'].includes(norm(ctx.args[0]))) return zerarTodas(ctx); const a = ctx.alvo(); if (!a) return ctx.reply('Use: /zeraradv @pessoa\nou: /zeraradv todos'); membro(ctx.g, a).adv = 0; save(); return ctx.reply(`✅ Advertências de ${tag(a)} zeradas.`, { mentions: [a] }) } }),
+  A({ name: 'zeraradvs', aliases: ['zerartodasadv', 'resetadvs', 'limparadvs', 'anistia'], uso: 'zeraradvs', desc: 'zera as advertências de todo mundo', run: (ctx) => zerarTodas(ctx) }),
+  A({ name: 'advbot', uso: 'advbot on|off', desc: 'advertência pra quem ofender o bot (não vale com /rage)', run: (ctx) => { const v = norm(ctx.args[0]); if (!['on', 'off'].includes(v)) return ctx.reply(`Use: /advbot on | off\nAgora: ${ctx.g.advbot !== false ? 'on' : 'off'}\n\nQuem ofender o bot (marcando, respondendo ou chamando de bot/broetto/robô) leva advertência. Palavrão solto não conta, e com /rage ligado também não.`); ctx.g.advbot = v === 'on'; save(); return ctx.reply(v === 'on' ? '🤖🛡️ Quem me ofender leva advertência.' : '🤖 Advertência por ofender o bot desligada.') } }),
+  A({ name: 'interagir', aliases: ['conversar'], uso: 'interagir on|off', desc: 'bot responde quando falam "bot", "broetto" ou "robô"', run: (ctx) => { const v = norm(ctx.args[0]); if (!['on', 'off'].includes(v)) return ctx.reply(`Use: /interagir on | off\nAgora: ${ctx.g.interagir !== false ? 'on' : 'off'}\n\nCom on, eu respondo quando alguém me marca, responde minha mensagem ou fala bot, broetto ou robô.`); ctx.g.interagir = v === 'on'; save(); return ctx.reply(v === 'on' ? '🤖 Fechou! Falou meu nome, eu apareço 👀' : '🤐 Beleza, só respondo comandos (o /rage e o /cute continuam funcionando).') } }),
   {
     name: 'advs', cat: 'admin', grupo: true, uso: 'advs [@]', desc: 'lista as advertências',
     run: (ctx) => {
