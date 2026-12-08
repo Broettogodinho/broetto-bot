@@ -2,7 +2,7 @@ import { membro, save } from '../db.js'
 import { tag, num, bare, norm, sameUser, findParticipant, validaHora, fmtHora, phoneOf, dur, rand } from '../lib/utils.js'
 import { TIPOS_ANTI, advertir } from '../guards.js'
 import config from '../../config.js'
-import { resumo, todas, esquecer, limpar } from '../lib/aprender.js'
+import { resumo, todas, esquecer, limpar, listaGirias, addGiria, removerGiria } from '../lib/aprender.js'
 
 const onoff = (ctx, campo, rotulo, { extra } = {}) => {
   const v = norm(ctx.args[0])
@@ -369,7 +369,7 @@ const aprendizado = [
     run: (ctx) => {
       const v = norm(ctx.args[0])
       const ligado = ctx.g.aprender !== false
-      if (!['on', 'off'].includes(v)) return ctx.reply(`🧠 *Aprendizado*: ${ligado ? '✅ ligado' : '❌ desligado'}\n\nO bot aprende xingamentos (rage) e carinhos (cute) que vocês usam quando falam com ele ou respondem alguém, e reaproveita em todos os grupos.\nNão aprende: links, números, nomes, preconceito, ameaça, nada sexual.\n\n/aprender on | off\n/aprendidos rage | cute`)
+      if (!['on', 'off'].includes(v)) return ctx.reply(`🧠 *Aprendizado*: ${ligado ? '✅ ligado' : '❌ desligado'}\n\nO bot aprende xingamentos (rage) e carinhos (cute) que vocês usam quando falam com ele ou respondem alguém, e reaproveita em todos os grupos.\nGíria nova (ex.: "fulano é desaguado") vira xingamento depois de 3 usos, de 2 pessoas diferentes.\nNão aprende: links, números, nomes, preconceito, ameaça, nada sexual.\n\n/aprender on | off\n/aprendidos rage | cute\n/girias`)
       ctx.g.aprender = v === 'on'
       save()
       return ctx.reply(v === 'on' ? '🧠 Pronto, tô de ouvido ligado. Vou aprender umas expressões novas com vocês 👀' : '🙉 Beleza, não aprendo mais nada deste grupo.')
@@ -387,6 +387,23 @@ const aprendizado = [
       if (!l.length) return ctx.reply(`Ainda não aprendi nada de ${modo}. Conversem comigo com o /${modo} ligado 😏`)
       return ctx.reply(`🧠 *Últimas frases de ${modo}* (${l.length})\n\n${l.map((x, i) => `${i + 1}. ${x.t} _(${NOMES_TIPO[x.tipo] || x.tipo}${x.c > 1 ? `, ${x.c}x` : ''})_`).join('\n')}\n\n🗑️ Dono apaga com /esquecer ${modo} trecho`)
     },
+  },
+  {
+    name: 'girias', aliases: ['giria'], cat: 'admin', uso: 'girias', desc: 'gírias novas que o bot aprendeu como xingamento',
+    run: (ctx) => {
+      const G = listaGirias()
+      const ok = G.ok.map((x) => x.p)
+      const quase = Object.entries(G.cand).filter(([, c]) => c.c >= 2).sort((a, b) => b[1].c - a[1].c).slice(0, 10)
+      return ctx.reply(`🗣️ *Gírias aprendidas* (${ok.length})\n${ok.length ? ok.map((w) => `• ${w}`).join('\n') : '_nenhuma ainda_'}${quase.length ? `\n\n⏳ *Quase lá*\n${quase.map(([w, c]) => `• ${w} — ${c.c} uso(s), ${c.quem.length} pessoa(s)`).join('\n')}` : ''}\n\nVira gíria com 3 usos de 2 pessoas diferentes, tipo "fulano é desaguado".\nDono: /addgiria palavra · /esquecergiria palavra`)
+    },
+  },
+  {
+    name: 'addgiria', cat: 'admin', dono: true, uso: 'addgiria palavra', desc: 'ensina uma gíria de xingamento na hora (só dono)',
+    run: (ctx) => { const w = addGiria(ctx.args[0] || ''); return ctx.reply(w ? `🗣️ Aprendi: *${w}* agora é xingamento 😈` : 'Use: /addgiria palavra') },
+  },
+  {
+    name: 'esquecergiria', cat: 'admin', dono: true, uso: 'esquecergiria palavra', desc: 'apaga uma gíria e não aprende de novo (só dono)',
+    run: (ctx) => { if (!ctx.args[0]) return ctx.reply('Use: /esquecergiria palavra'); removerGiria(ctx.args[0]); return ctx.reply(`🗑️ Esqueci *${norm(ctx.args[0])}* e não aprendo mais.`) },
   },
   {
     name: 'esquecer', cat: 'admin', dono: true, uso: 'esquecer rage|cute trecho', desc: 'apaga frases aprendidas que contêm o trecho (só dono)',

@@ -3,6 +3,7 @@
 // Banco único para todos os grupos (data.aprendido). Cada frase fica ligada ao "tipo" de
 // mensagem que ela respondeu (xingou, elogio, risada, saudação, pergunta, triste, outro).
 import { data, save } from '../db.js'
+import crypto from 'crypto'
 import { norm } from './utils.js'
 
 const LIMITE = 150 // frases por modo e tipo
@@ -12,6 +13,7 @@ const CHANCE = 0.35 // chance de usar uma frase aprendida em vez das prontas
 export function tipoMsg(texto) {
   const t = ` ${norm(texto || '')} `
   if (/\b(triste|chatead[oa]|sozinh[oa]|cansad[oa]|chorando|deprimid[oa]|ansios[oa])\b/.test(t)) return 'triste'
+  if (temGiria(t)) return 'xingou'
   if (/\b(burr[oa]|lixo|inutil|merda|bosta|otari[oa]|idiota|fdp|vsf|vtnc|porra|caralho|arrombad[oa]|vai se|vai tomar|cala a boca|chat[oa]|fei[oa]|corn[oa])\b/.test(t)) return 'xingou'
   if (/(obrigad|valeu|vlw|te amo|amo vc|lind[oa]|fof[oa]|gat[oa]|melhor bot|brabo|top demais|perfeit|parabens)/.test(t)) return 'elogio'
   if (/(desculpa|foi mal|perdao)/.test(t)) return 'desculpa'
@@ -47,6 +49,113 @@ export function podeAprender(texto) {
   if (BLOQUEIO.some((r) => r.test(n))) return false
   if (!/[a-z]{3}/.test(n)) return false // só emoji/pontuação
   return true
+}
+
+
+// ---------------- gírias novas (rage) ----------------
+// Palavra desconhecida usada como "xingamento" (ex.: "fulano é desaguado") vira gíria do rage
+// quando aparece MIN_USOS vezes, de pelo menos MIN_PESSOAS pessoas diferentes.
+const MIN_USOS = 3
+const MIN_PESSOAS = 2
+// "é X", "tu é X", "seu X", "deixa de ser X", "que X", "mó X"... (texto já sem acento)
+const RE_PADRAO = /\b(?:e|eh|es|tu e|vc e|voce e|ce e|ta|tah|ficou|virou|ser|sendo|seu|sua|que|deixa de ser|para de ser|pare de ser|o maior|a maior|mo|mo de)\s+(?:um |uma |mo |mt |mto |muito |muita |mais |tao |bem |meio |todo |toda |o |a |do |da )?([a-z]{4,20})\b/g
+// palavras comuns que aparecem nesses padrões e NÃO são xingamento
+const COMUNS = new Set(`
+agora antes depois hoje ontem amanha sempre nunca tambem ainda assim aqui ali la isso isto aquilo esse essa este esta
+muito muita pouco pouca mais menos bem mal melhor pior maior menor primeiro primeira ultimo ultima proximo proxima mesmo mesma
+verdade mentira certo certa errado errada serio seria jeito tipo coisa coisas nada tudo todo toda todos todas alguem ninguem
+cara mano mana mina mano velho veio pessoa gente galera grupo time jogo jogos gol gols pai mae irmao irma filho filha amigo amiga
+namorado namorada esposa marido familia casa carro moto celular telefone nome numero hora horas dia dias semana mes ano anos vez vezes
+trabalho escola faculdade dinheiro problema culpa vida mundo cidade bairro rua lugar comida agua cerveja fome sono frio calor
+feliz felizes triste legal bonito bonita normal facil dificil possivel impossivel importante grande pequeno pequena novo nova velha
+rapido rapida devagar cedo tarde noite manha domingo segunda terca quarta quinta sexta sabado janeiro fevereiro marco abril maio junho
+julho agosto setembro outubro novembro dezembro brasil flamengo corinthians palmeiras santos vasco gremio inter cruzeiro botafogo
+fluminense saopaulo atletico bahia sport fortaleza mesmo onde quando quanto quanta quantos quantas porque como qual quais quem
+voce voces nosso nossa dele dela deles delas meu minha teu tua dele aquele aquela outro outra outros outras cada qualquer
+fazer falar dizer ver olhar ficar estar sendo tendo indo vindo achar saber poder querer precisar gostar jogar comer beber dormir
+pronto pronta ocupado ocupada livre cansado cansada doente atrasado atrasada sozinho sozinha bonzinho mesmo verdadeiro verdadeira
+foda zoeira brincadeira piada video foto audio mensagem grupo bot robo broetto figurinha comando
+`.split(/\s+/).filter(Boolean))
+
+const conhecidas = () => (data.girias ??= { ok: [], cand: {}, bloq: [] })
+const quemHash = (jid) => crypto.createHash('sha1').update(String(jid || '')).digest('hex').slice(0, 10)
+
+export function temGiria(textoNorm) {
+  const ok = data.girias?.ok
+  if (!ok?.length) return false
+  const t = ` ${textoNorm.replace(/[^a-z0-9\s]/g, ' ')} `
+  return ok.some((x) => t.includes(` ${x.p} `) || t.includes(` ${x.p}s `))
+}
+
+function candidatas(texto) {
+  const n = norm(texto).replace(/[^a-z\s]/g, ' ').replace(/\s+/g, ' ')
+  const achadas = new Set()
+  for (const [, w] of n.matchAll(RE_PADRAO)) {
+    if (COMUNS.has(w) || /(ndo|ar|er|ir)$/.test(w) && w.length > 5 && !/(ado|ada|ido|ida)$/.test(w)) continue // verbos
+    if (RE_RAGE.test(` ${w} `) || RE_CUTE.test(` ${w} `)) continue // já conhecida
+    if (BLOQUEIO.some((r) => r.test(` ${w} `))) continue
+    achadas.add(w)
+  }
+  return [...achadas]
+}
+
+function contarGirias(texto, sender) {
+  const G = conhecidas()
+  const quem = quemHash(sender)
+  let virou = null
+  for (const w of candidatas(texto)) {
+    if (G.bloq.includes(w) || G.ok.some((x) => x.p === w)) continue
+    const c = (G.cand[w] ??= { c: 0, quem: [], ts: 0 })
+    c.c++
+    c.ts = Date.now()
+    if (!c.quem.includes(quem)) c.quem.push(quem)
+    if (c.c >= MIN_USOS && c.quem.length >= MIN_PESSOAS) {
+      G.ok.push({ p: w, ts: Date.now() })
+      delete G.cand[w]
+      virou = w
+    }
+  }
+  // limpa candidatas velhas (30 dias) e segura o tamanho
+  const lim = Date.now() - 30 * 86400e3
+  for (const [w, c] of Object.entries(G.cand)) if (c.ts < lim) delete G.cand[w]
+  const ks = Object.keys(G.cand)
+  if (ks.length > 500) ks.sort((a, b) => G.cand[a].ts - G.cand[b].ts).slice(0, ks.length - 500).forEach((w) => delete G.cand[w])
+  save()
+  return virou
+}
+
+const MODELOS_GIRIA = [
+  'Cala a boca, {nome}, seu {g}.', 'Olha quem fala, o maior {g} do grupo 🤡', '{nome} sendo {g} como sempre kkkkk',
+  'Ninguém perguntou, {nome}. {G} demais.', 'Vai dormir, {nome}, seu {g} 😴', 'Que mensagem {g}, hein {nome}.',
+  'Deixa de ser {g}, {nome}.', '{nome}, tu é muito {g}, impressionante.',
+]
+export function fraseGiria(nome) {
+  const ok = data.girias?.ok
+  if (!ok?.length) return null
+  const g = ok[Math.floor(Math.random() * ok.length)].p
+  const m = MODELOS_GIRIA[Math.floor(Math.random() * MODELOS_GIRIA.length)]
+  return m.replaceAll('{g}', g).replaceAll('{G}', g[0].toUpperCase() + g.slice(1)).replaceAll('{nome}', (nome || 'otário').split(' ')[0])
+}
+export const listaGirias = () => conhecidas()
+export function addGiria(p) {
+  const w = norm(p).replace(/[^a-z]/g, '')
+  if (w.length < 3) return null
+  const G = conhecidas()
+  G.bloq = G.bloq.filter((x) => x !== w)
+  delete G.cand[w]
+  if (!G.ok.some((x) => x.p === w)) G.ok.push({ p: w, ts: Date.now() })
+  save()
+  return w
+}
+export function removerGiria(p) {
+  const w = norm(p).replace(/[^a-z]/g, '')
+  const G = conhecidas()
+  const tinha = G.ok.some((x) => x.p === w) || !!G.cand[w]
+  G.ok = G.ok.filter((x) => x.p !== w)
+  delete G.cand[w]
+  if (!G.bloq.includes(w)) G.bloq.push(w) // não reaprende
+  save()
+  return tinha
 }
 
 const banco = () => (data.aprendido ??= { rage: {}, cute: {} })
@@ -87,7 +196,9 @@ export function aprender(ctx, { falouComigo }) {
   if (!falouComigo && !respondeuAlguem) return
   if (!podeAprender(body)) return
   const n = ` ${norm(body)} `
-  const modo = RE_RAGE.test(n) ? 'rage' : RE_CUTE.test(body) || RE_CUTE.test(n) ? 'cute' : null
+  const nova = contarGirias(body, ctx.sender)
+  if (nova) console.log('🧠 gíria nova aprendida:', nova)
+  const modo = RE_RAGE.test(n) || temGiria(norm(body)) ? 'rage' : RE_CUTE.test(body) || RE_CUTE.test(n) ? 'cute' : null
   if (!modo) return
   // tipo = do que essa frase foi resposta. Falando com o bot, vira resposta pro mesmo tipo
   // (xingou o bot -> o bot devolve esse xingamento pra quem xingar ele).
@@ -100,6 +211,7 @@ export function aprender(ctx, { falouComigo }) {
 
 // Devolve uma frase aprendida pro contexto, ou null (aí usa as prontas)
 export function fraseAprendida(modo, texto, nome) {
+  if (modo === 'rage' && Math.random() < 0.15) { const f = fraseGiria(nome); if (f) return f }
   if (Math.random() > CHANCE) return null
   const b = banco()[modo] || {}
   const tipo = tipoMsg(texto)
