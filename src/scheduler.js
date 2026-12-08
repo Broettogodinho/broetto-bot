@@ -1,0 +1,43 @@
+// Tarefas por horário: lembretes, mensagens agendadas, abrir/fechar grupo, aniversários
+import { data, save } from './db.js'
+import { sessions } from './sessions.js'
+import { agora, tag } from './lib/utils.js'
+
+export function startScheduler() {
+  setInterval(() => tick().catch((e) => console.error('agendador:', e.message)), 20e3)
+}
+
+async function tick() {
+  const a = agora()
+  const now = Date.now()
+
+  for (const r of [...data.reminders]) {
+    if (r.quando > now) continue
+    const bot = sessions.get(r.bot)
+    if (!bot?.ready) { if (now - r.quando > 86400e3) data.reminders = data.reminders.filter((x) => x !== r); continue }
+    data.reminders = data.reminders.filter((x) => x !== r)
+    save()
+    const grupo = r.chat.endsWith('@g.us')
+    await bot.sock.sendMessage(r.chat, { text: `⏰ *Lembrete*${grupo ? ' ' + tag(r.user) : ''}\n${r.texto || '(sem texto)'}`, mentions: [r.user] }).catch(() => {})
+  }
+
+  for (const [jid, g] of Object.entries(data.groups)) {
+    const bot = sessions.get(g.ultimoBot)
+    if (!bot?.ready || !g.bot) continue
+    g._feito ??= {}
+    const uma = (k, fn) => {
+      const chave = a.chaveDia + ' ' + a.hm
+      if (g._feito[k] === chave) return
+      g._feito[k] = chave
+      save()
+      fn().catch((e) => console.error('agendado', k, e.message))
+    }
+    if (g.abrirgp === a.hm) uma('abrir', async () => { await bot.sock.groupSettingUpdate(jid, 'not_announcement'); await bot.sock.sendMessage(jid, { text: '🔓 Grupo aberto! Bom dia 🌞' }) })
+    if (g.fechargp === a.hm) uma('fechar', async () => { await bot.sock.groupSettingUpdate(jid, 'announcement'); await bot.sock.sendMessage(jid, { text: '🔒 Grupo fechado. Até amanhã 🌙' }) })
+    for (const ag of g.agendas || []) if (ag.hora === a.hm) uma('ag:' + ag.id, () => bot.sock.sendMessage(jid, { text: ag.texto }))
+    if (a.hm === '09:00') {
+      const hoje = Object.entries(g.nivers || {}).filter(([, d]) => d === a.data).map(([u]) => u)
+      if (hoje.length) uma('niver', () => bot.sock.sendMessage(jid, { text: `🎂 *Feliz aniversário* ${hoje.map(tag).join(' ')}! 🎉🥳`, mentions: hoje }))
+    }
+  }
+}

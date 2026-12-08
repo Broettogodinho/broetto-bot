@@ -1,0 +1,21 @@
+{
+  "name": "zbot",
+  "version": "1.0.0",
+  "description": "Bot de WhatsApp com figurinhas, brincadeiras, jogos, utilidades e moderação de grupo",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/index.js",
+    "check": "node scripts/check.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "baileys": "^7.0.2",
+    "google-tts-api": "^2.0.2",
+    "node-webpmux": "^3.2.0",
+    "pino": "^9.0.0",
+    "sharp": "^0.34.0"
+  }
+}

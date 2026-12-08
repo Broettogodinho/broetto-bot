@@ -1,0 +1,7 @@
+node_modules/
+# NUNCA suba isso pro GitHub: é o login do WhatsApp do bot
+sessoes/
+data/
+teste/
+.env
+*.log

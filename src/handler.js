@@ -1,0 +1,218 @@
+// Recebe cada mensagem, aplica as proteções e executa os comandos
+import { getContentType, normalizeMessageContent, downloadMediaMessage, jidNormalizedUser } from 'baileys'
+import config from '../config.js'
+import { data, group, user, membro, save } from './db.js'
+import { comandos } from './commands/index.js'
+import { guard, onDeleteOrEdit } from './guards.js'
+import { games } from './games.js'
+import { electedBot } from './sessions.js'
+import { pick, norm, num, tag, bare, sameUser, findParticipant, dur, isPn } from './lib/utils.js'
+import { ROAST } from './lib/content.js'
+import { imageToWebp, videoToWebp, addExif } from './lib/media.js'
+import { logger } from './bot.js'
+
+const cooldown = new Map()
+
+export async function handleMessage(bot, m) {
+  if (!m.message || !m.key?.remoteJid) return
+  const jid = m.key.remoteJid
+  if (jid === 'status@broadcast' || jid.endsWith('@newsletter') || jid.endsWith('@broadcast')) return
+  const msg = normalizeMessageContent(m.message)
+  if (!msg) return
+  const type = getContentType(msg)
+  if (!type || type === 'senderKeyDistributionMessage' && Object.keys(msg).length === 1) return
+
+  if (type === 'protocolMessage') return onDeleteOrEdit(bot, m, msg.protocolMessage)
+  if (type !== 'reactionMessage') {
+    bot.cache.set(m.key.id, m)
+    if (bot.cache.size > 4000) bot.cache.delete(bot.cache.keys().next().value)
+  } else return
+
+  if (m.key.fromMe && bot.sent.has(m.key.id)) return
+  const isGroup = jid.endsWith('@g.us')
+  if (isGroup) {
+    const eleito = await electedBot(jid, bot).catch(() => bot)
+    if (eleito !== bot) return
+  }
+
+  const content = msg[type] || {}
+  const body = (msg.conversation || content.text || content.caption || '').trim()
+  const ci = content.contextInfo
+  const sender = m.key.fromMe ? bot.meId() : jidNormalizedUser(isGroup ? m.key.participant || bot.meId() : jid)
+  const senderAlt = m.key.participantAlt || m.key.remoteJidAlt || m.key.senderPn || null
+  const senderPhone = isPn(sender) ? num(sender) : senderAlt && isPn(senderAlt) ? num(senderAlt) : null
+  const g = isGroup ? group(jid) : null
+
+  const quoted = ci?.quotedMessage
+    ? {
+        key: { remoteJid: jid, id: ci.stanzaId, participant: isGroup ? ci.participant : undefined, fromMe: bot.ids().some((i) => sameUser(i, ci.participant)) },
+        message: normalizeMessageContent(ci.quotedMessage),
+        sender: ci.participant || jid,
+      }
+    : null
+  const mentions = ci?.mentionedJid || []
+
+  let meta = null
+  if (isGroup) meta = await bot.getMeta(jid).catch(() => null)
+  const isDono = m.key.fromMe || (senderPhone && (config.donos.includes(senderPhone) || senderPhone === bot.numero))
+  const isAdmin = isDono || !!findParticipant(meta, [sender, senderAlt])?.admin
+  const isBotAdmin = !!findParticipant(meta, bot.ids())?.admin
+
+  const ctx = {
+    bot, sock: bot.sock, m, msg, type, content, jid, isGroup, g, meta, body,
+    sender, senderAlt, senderPhone, quoted, mentions, isAdmin, isBotAdmin, isDono, nome: m.pushName || num(sender),
+    alvo: () => mentions[0] || quoted?.sender || null,
+    send: (text, mentionList = []) => bot.sock.sendMessage(jid, { text, mentions: mentionList }),
+    reply: async (c, extra = {}) => {
+      if (typeof c === 'string') {
+        if (g?.rage && ctx.emComando && Math.random() < 0.6) c = `_${pick(ROAST)}_\n\n${c}`
+        c = { text: c }
+      }
+      return bot.sock.sendMessage(jid, { ...c, ...extra }, { quoted: m })
+    },
+    react: (e) => bot.sock.sendMessage(jid, { react: { text: e, key: m.key } }).catch(() => {}),
+    media: (tipos) => {
+      for (const alvo of [{ key: m.key, message: msg }, quoted].filter(Boolean)) {
+        const t = getContentType(alvo.message)
+        if (tipos.includes(t)) return { msg: alvo, type: t, info: alvo.message[t] }
+      }
+      return null
+    },
+    download: (md) => downloadMediaMessage(md.msg, 'buffer', {}, { logger, reuploadRequest: bot.sock.updateMediaMessage }),
+    getMeta: () => bot.getMeta(jid),
+  }
+
+  // ---------- estatísticas e proteções (grupos) ----------
+  if (isGroup) {
+    g.ultimoBot = bot.numero
+    const mb = membro(g, sender)
+    mb.msgs++
+    mb.last = Date.now()
+    if (m.pushName) mb.nome = m.pushName
+    save()
+    const imune = isAdmin || g.listabranca.some((x) => sameUser(x, sender) || sameUser(x, senderAlt))
+    if (!imune && (await guard(ctx))) return
+  }
+
+  // ---------- comando? ----------
+  const prefixo = config.prefixos.find((p) => body.startsWith(p))
+  const [nomeCmd, ...args] = prefixo ? body.slice(prefixo.length).trim().split(/\s+/) : []
+  const cmdNome = norm(nomeCmd || '')
+  ctx.args = args
+  ctx.text = prefixo ? body.slice(prefixo.length).trim().slice((nomeCmd || '').length).trim() : ''
+  ctx.prefixo = prefixo || config.prefixos[0]
+
+  // AFK
+  if (cmdNome !== 'afk') {
+    const u = data.users[bare(sender)]
+    if (u?.afk) {
+      const t = Date.now() - u.afk.desde
+      u.afk = null
+      save()
+      ctx.send(`👋 ${tag(sender)} voltou! Ficou fora por ${dur(t)}.`, [sender])
+    }
+    for (const x of new Set([...mentions, quoted?.sender].filter(Boolean))) {
+      const ux = data.users[bare(x)]
+      if (ux?.afk) ctx.reply(`💤 ${tag(x)} está AFK há ${dur(Date.now() - ux.afk.desde)}${ux.afk.motivo ? `\n📝 ${ux.afk.motivo}` : ''}`, { mentions: [x] })
+    }
+  }
+
+  if (!prefixo || !cmdNome) {
+    if (isGroup && !g.bot) return
+    const game = games.get(jid)
+    if (game && body) await game.onMsg(ctx).catch((e) => console.error('jogo:', e))
+    if (isGroup) await extras(ctx)
+    return
+  }
+
+  const cmd = comandos.get(cmdNome)
+  if (!cmd) return naoExiste(ctx, cmdNome, prefixo)
+
+  if (isGroup) {
+    if (!g.bot && !(cmd.name === 'bot' && isAdmin)) return
+    if (g.soadm && !isAdmin) return
+    if (g.bloqcmd.includes(cmd.name) && !isAdmin) return ctx.reply('🚫 Esse comando está desligado neste grupo.')
+    if (!g.brincadeiras && ['brincadeiras', 'jogos'].includes(cmd.cat)) return ctx.reply('🎮 Brincadeiras e jogos estão desligados neste grupo.')
+    if (g.tempocmd && !isAdmin) {
+      const k = jid + sender
+      if (Date.now() - (cooldown.get(k) || 0) < g.tempocmd * 1000) return
+      cooldown.set(k, Date.now())
+    }
+  }
+  if (cmd.grupo && !isGroup) return ctx.reply('👥 Esse comando só funciona em grupo.')
+  if (cmd.privado && isGroup) return ctx.reply('🔒 Use esse comando no meu privado.')
+  if (cmd.dono && !isDono) return ctx.reply('👑 Só o dono do bot pode usar.')
+  if (cmd.admin && !isAdmin) return ctx.reply('🛡️ Só admins podem usar esse comando.')
+  if (cmd.botAdmin && !isBotAdmin) return ctx.reply('⚠️ Preciso ser admin do grupo pra fazer isso.')
+
+  try {
+    if (cmd.lento) ctx.react('⏳')
+    ctx.emComando = true
+    await cmd.run(ctx)
+    if (cmd.lento) ctx.react('')
+  } catch (e) {
+    console.error(`[/${cmd.name}]`, e)
+    ctx.react('❌')
+    ctx.reply(erroAmigavel(e, cmd.name, ctx))
+  }
+}
+
+/** respostas automáticas e autosticker */
+async function extras(ctx) {
+  const { g, body, type } = ctx
+  if (body && Object.keys(g.respostas).length) {
+    const t = norm(body)
+    const gat = Object.keys(g.respostas).find((k) => t === norm(k) || (` ${t} `).includes(` ${norm(k)} `))
+    if (gat) await ctx.reply(g.respostas[gat])
+  }
+  if (g.autosticker && ['imageMessage', 'videoMessage'].includes(type)) {
+    try {
+      const md = ctx.media(['imageMessage', 'videoMessage'])
+      if (type === 'videoMessage' && (md.info.seconds || 0) > 15) return
+      const buf = await ctx.download(md)
+      const webp = type === 'imageMessage' ? await imageToWebp(buf) : await videoToWebp(buf)
+      await ctx.reply({ sticker: await addExif(webp, g.pacote || config.pacotePadrao, g.autor || config.autorPadrao) })
+    } catch (e) { console.error('autosticker:', e.message) }
+  }
+}
+
+// ---------- comando que não existe ----------
+const avisoDesconhecido = new Map()
+function distancia(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)])
+  for (let j = 1; j <= b.length; j++) d[0][j] = j
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
+  return d[a.length][b.length]
+}
+function naoExiste(ctx, nome, prefixo) {
+  // só reage a "/palavra" (evita responder "..." ou "!!!" em conversa normal)
+  if (prefixo !== '/' || !/^[a-z0-9]{1,20}$/.test(nome)) return
+  if (ctx.isGroup && (!ctx.g.bot || (ctx.g.soadm && !ctx.isAdmin))) return
+  const k = ctx.jid + ctx.sender
+  if (Date.now() - (avisoDesconhecido.get(k) || 0) < 8e3) return
+  avisoDesconhecido.set(k, Date.now())
+  let melhor = null, dist = 9
+  for (const n of comandos.keys()) {
+    const dd = distancia(nome, n)
+    if (dd < dist) { dist = dd; melhor = n }
+  }
+  const sug = melhor && dist <= Math.max(1, Math.floor(nome.length / 3)) ? `\nVocê quis dizer *${prefixo}${comandos.get(melhor).uso || melhor}*?` : ''
+  return ctx.reply(`🤔 Não conheço o comando *${prefixo}${nome}*.${sug}\n\n📋 Veja tudo em *${prefixo}menu*`)
+}
+
+// ---------- erros com mensagem que a pessoa entende ----------
+function erroAmigavel(e, nome, ctx) {
+  const msg = String(e?.message || e || '')
+  const st = e?.output?.statusCode || e?.data
+  if (/not-authorized|forbidden|403/i.test(msg) || st === 403) return `🔐 O WhatsApp não deixou eu fazer isso. Confere se eu sou *admin* do grupo${ctx.isBotAdmin ? ' (e se a pessoa não é o criador do grupo)' : ''}.`
+  if (/item-not-found|404/i.test(msg)) return '🔎 Não encontrei isso no WhatsApp (mensagem ou pessoa pode ter saído/sumido).'
+  if (/não está instalado/i.test(msg)) return `⚙️ O servidor está sem uma ferramenta pra esse comando (${msg}). Avise o dono do bot.`
+  if (/rate-overlimit|429/i.test(msg)) return '🐢 O WhatsApp pediu pra eu ir com calma. Tenta de novo daqui a pouco.'
+  if (/timed? ?out|aborted|ETIMEDOUT|ECONNRESET/i.test(msg)) return '⌛ Demorou demais pra responder. Tenta de novo em instantes.'
+  if (/max-filesize|too large|File is larger/i.test(msg)) return '📦 Arquivo grande demais pra eu mandar.'
+  if (/Unsupported URL|Unable to extract|Private|login required|Sign in/i.test(msg)) return '🔗 Não consegui baixar esse link (pode ser privado, removido ou o site bloqueou).'
+  if (/HTTP 4\d\d|HTTP 5\d\d/.test(msg)) return '🌐 O site que eu uso pra isso não respondeu. Tenta de novo mais tarde.'
+  if (/Input buffer|unsupported image|corrupt|Invalid data/i.test(msg)) return '🖼️ Não consegui ler essa mídia. Tenta mandar de novo (ou outro arquivo).'
+  return `⚠️ Deu ruim no /${nome}. Tenta de novo; se continuar, avise o dono.\n_(${msg.slice(0, 120)})_`
+}
