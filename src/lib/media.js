@@ -78,6 +78,17 @@ export async function videoToMp3(buf) {
   } finally { rm(i, o) }
 }
 
+/** extrai até `seg` segundos de áudio (de vídeo ou áudio) em opus. Devolve null se não houver som. */
+export async function audioCurto(buf, ext = 'mp4', seg = 8) {
+  const i = tmp(ext), o = tmp('ogg')
+  fs.writeFileSync(i, buf)
+  try {
+    await run('ffmpeg', ['-y', '-i', i, '-t', String(seg), '-vn', '-ac', '1', '-ar', '48000', '-c:a', 'libopus', '-b:a', '48k', o])
+    const out = fs.readFileSync(o)
+    return out.length > 1500 ? out : null
+  } catch { return null } finally { rm(i, o) }
+}
+
 export async function toOpus(buf) {
   return run('ffmpeg', ['-i', 'pipe:0', '-vn', '-c:a', 'libopus', '-b:a', '64k', '-f', 'ogg', 'pipe:1'], { input: buf })
 }

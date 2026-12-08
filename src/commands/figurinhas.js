@@ -1,11 +1,33 @@
 import fs from 'fs'
 import path from 'path'
+import { prepareWAMessageMedia, generateWAMessageFromContent, getContentType } from 'baileys'
 import config from '../../config.js'
 import { norm, num, fetchJson, fetchBuffer, bare } from '../lib/utils.js'
 import * as M from '../lib/media.js'
 
 const pacoteDe = (ctx) => [ctx.g?.pacote || config.pacotePadrao, ctx.g?.autor || config.autorPadrao]
 const enviarFig = async (ctx, webp, pack) => ctx.reply({ sticker: await M.addExif(webp, ...(pack || pacoteDe(ctx))) })
+
+/**
+ * Figurinha com som (recurso novo do WhatsApp): o stickerMessage leva um audioMessage embutido.
+ * Se algo falhar, manda a figurinha normal.
+ */
+async function enviarFigComSom(ctx, webp, audioOpus) {
+  if (!audioOpus) return enviarFig(ctx, webp)
+  try {
+    const up = { upload: ctx.sock.waUploadToServer }
+    const st = await prepareWAMessageMedia({ sticker: await M.addExif(webp, ...pacoteDe(ctx)) }, up)
+    const au = await prepareWAMessageMedia({ audio: audioOpus, mimetype: 'audio/ogg; codecs=opus', ptt: false, seconds: 8 }, up)
+    st.stickerMessage.audioMessage = au.audioMessage
+    st.stickerMessage.isAnimated = await M.isAnimated(webp).catch(() => false)
+    const msg = generateWAMessageFromContent(ctx.jid, { stickerMessage: st.stickerMessage }, { quoted: ctx.m, userJid: ctx.sock.user.id })
+    await ctx.sock.relayMessage(ctx.jid, msg.message, { messageId: msg.key.id })
+    ctx.bot.sent.add(msg.key.id)
+  } catch (e) {
+    console.error('figurinha com som falhou, mandando sem som:', e.message)
+    return enviarFig(ctx, webp)
+  }
+}
 const IMG_EXT = ['jpg', 'jpeg', 'png', 'webp', 'gif']
 
 function pedirTexto(ctx) {
@@ -20,20 +42,39 @@ const pastaPacote = (jid) => path.join(PACOTES, num(jid))
 const cmds = [
   {
     name: 's', aliases: ['sticker', 'f', 'fig', 'figurinha', 'stiker'], cat: 'figurinhas', lento: true,
-    uso: 's [link] [recortada|esticada]', desc: 'foto, vídeo, GIF ou link (TikTok, Instagram, X, Kwai, Pinterest…) vira figurinha',
+    uso: 's [link] [recortada|esticada] [mudo]', desc: 'foto, vídeo, GIF ou link vira figurinha; vídeo com som vira figurinha com som (ou responda um áudio com a foto para pôr som)',
     run: async (ctx) => {
-      const modo = ctx.args.map(norm).find((a) => ['recortada', 'esticada'].includes(a))
+      const args = ctx.args.map(norm)
+      const modo = args.find((a) => ['recortada', 'esticada'].includes(a))
+      const mudo = args.includes('mudo')
       const link = ctx.args.find((a) => /^https?:\/\//i.test(a))
       if (link) {
         const { buf, ext } = await M.baixarLink(link)
-        return enviarFig(ctx, IMG_EXT.includes(ext) && ext !== 'gif' ? await M.imageToWebp(buf, modo) : await M.videoToWebp(buf, modo, ext))
+        if (IMG_EXT.includes(ext) && ext !== 'gif') return enviarFig(ctx, await M.imageToWebp(buf, modo))
+        const [webp, som] = await Promise.all([M.videoToWebp(buf, modo, ext), mudo ? null : M.audioCurto(buf, ext)])
+        return enviarFigComSom(ctx, webp, som)
       }
+
+      // foto/vídeo na própria mensagem respondendo a um áudio → figurinha com aquele som
+      const tipoAtual = getContentType(ctx.msg)
+      const citadoEhAudio = ctx.quoted && getContentType(ctx.quoted.message) === 'audioMessage'
+      if (citadoEhAudio && ['imageMessage', 'videoMessage'].includes(tipoAtual)) {
+        const proprio = { msg: { key: ctx.m.key, message: ctx.msg }, type: tipoAtual, info: ctx.msg[tipoAtual] }
+        const [visual, audio] = await Promise.all([ctx.download(proprio), ctx.download({ msg: ctx.quoted })])
+        const webp = tipoAtual === 'imageMessage' ? await M.imageToWebp(visual, modo) : await M.videoToWebp(visual, modo)
+        return enviarFigComSom(ctx, webp, await M.audioCurto(audio, 'ogg'))
+      }
+
       const md = ctx.media(['imageMessage', 'videoMessage', 'stickerMessage'])
-      if (!md) return ctx.reply(`🖼️ Mande uma foto/vídeo com *${ctx.prefixo}s* na legenda, ou responda uma mídia com *${ctx.prefixo}s*`)
+      if (!md) return ctx.reply(`🖼️ Mande uma foto/vídeo com *${ctx.prefixo}s* na legenda, ou responda uma mídia com *${ctx.prefixo}s*\n🔊 Para pôr som: mande a foto com */s* respondendo um áudio`)
       if (md.type === 'videoMessage' && (md.info.seconds || 0) > config.maxVideoSeg) return ctx.reply(`🎬 Vídeo muito longo (máx. ${config.maxVideoSeg}s).`)
       const buf = await ctx.download(md)
       if (md.type === 'imageMessage') return enviarFig(ctx, await M.imageToWebp(buf, modo))
-      if (md.type === 'videoMessage') return enviarFig(ctx, await M.videoToWebp(buf, modo))
+      if (md.type === 'videoMessage') {
+        const gif = md.info.gifPlayback
+        const [webp, som] = await Promise.all([M.videoToWebp(buf, modo), mudo || gif ? null : M.audioCurto(buf)])
+        return enviarFigComSom(ctx, webp, som)
+      }
       return enviarFig(ctx, buf)
     },
   },
