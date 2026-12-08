@@ -86,7 +86,7 @@ async function acharTime(nome) {
 
 export default [
   {
-    name: 'jogos', aliases: ['jogoshoje', 'placar', 'placares', 'futebol'], cat: 'utilidades', lento: true,
+    name: 'jogos', aliases: ['jogoshoje', 'placar', 'placares', 'futebol'], cat: 'futebol', lento: true,
     uso: 'jogos [liga] [amanha|ontem]', desc: 'jogos do dia com placar e horário (Brasileirão, Libertadores, Champions…)',
     run: async (ctx) => {
       let dias = 0
@@ -107,7 +107,7 @@ export default [
     },
   },
   {
-    name: 'aovivo', aliases: ['live'], cat: 'utilidades', lento: true, desc: 'jogos rolando agora',
+    name: 'aovivo', aliases: ['live'], cat: 'futebol', lento: true, desc: 'jogos rolando agora',
     run: async (ctx) => {
       const jogos = (await jogosDoDia(Object.keys(LIGAS), dataAPI(Date.now()))).filter((j) => j.estado === 'in')
       if (!jogos.length) return ctx.reply('🔴 Nenhum jogo ao vivo agora. Veja */jogos* para os horários de hoje.')
@@ -115,7 +115,7 @@ export default [
     },
   },
   {
-    name: 'tabela', aliases: ['classificacao'], cat: 'utilidades', lento: true, uso: 'tabela [liga]', desc: 'classificação do campeonato (padrão: Brasileirão)',
+    name: 'tabela', aliases: ['classificacao'], cat: 'futebol', lento: true, uso: 'tabela [liga]', desc: 'classificação do campeonato (padrão: Brasileirão)',
     run: async (ctx) => {
       const liga = acharLiga(ctx.text) || (ctx.text ? null : 'brasileirao')
       if (!liga) return ctx.reply(`❓ Não conheço a liga "${ctx.text}". Veja em */ligas*`)
@@ -141,7 +141,7 @@ export default [
     },
   },
   {
-    name: 'time', aliases: ['agenda', 'proximojogo'], cat: 'utilidades', lento: true, uso: 'time nome', desc: 'últimos resultados e próximos jogos de um time',
+    name: 'time', aliases: ['agenda', 'proximojogo'], cat: 'futebol', lento: true, uso: 'time nome', desc: 'últimos resultados e próximos jogos de um time',
     run: async (ctx) => {
       if (!ctx.text) return ctx.reply('Use: /time Corinthians')
       const achado = await acharTime(ctx.text)
@@ -167,7 +167,7 @@ export default [
     },
   },
   {
-    name: 'ligas', aliases: ['campeonatos'], cat: 'utilidades', desc: 'ligas disponíveis para /jogos e /tabela',
+    name: 'ligas', aliases: ['campeonatos'], cat: 'futebol', desc: 'ligas disponíveis para /jogos e /tabela',
     run: (ctx) => ctx.reply(`🏆 *LIGAS*\n\n${Object.entries(LIGAS).map(([k, [, n]]) => `• *${k}* — ${n}`).join('\n')}\n\nEx.: */jogos libertadores*, */tabela premier*, */jogos amanha*`),
   },
 ]

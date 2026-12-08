@@ -85,7 +85,7 @@ function montar(ctx, titulo, itens) {
 
 export default [
   {
-    name: 'noticias', aliases: ['news', 'manchetes', 'noticia'], cat: 'utilidades', lento: true,
+    name: 'noticias', aliases: ['news', 'manchetes', 'noticia'], cat: 'noticias', lento: true,
     uso: 'noticias [tema|fonte]', desc: 'principais notícias agora, de um tema (economia, tecnologia, Corinthians…) ou de um site (g1, uol, folha…)',
     run: async (ctx) => {
       const itens = await buscar(ctx.text)
@@ -95,7 +95,7 @@ export default [
     },
   },
   {
-    name: 'noticiasfutebol', aliases: ['futnews', 'noticiasfut', 'fut'], cat: 'utilidades', lento: true,
+    name: 'noticiasfutebol', aliases: ['futnews', 'noticiasfut', 'fut'], cat: 'futebol', lento: true,
     uso: 'noticiasfutebol [time]', desc: 'notícias de futebol (ou de um time)',
     run: async (ctx) => {
       const tema = ctx.text ? `${ctx.text} futebol` : 'futebol brasileiro'
@@ -105,11 +105,11 @@ export default [
     },
   },
   {
-    name: 'fontes', cat: 'utilidades', desc: 'sites de onde vêm as notícias',
+    name: 'fontes', cat: 'noticias', desc: 'sites de onde vêm as notícias',
     run: (ctx) => ctx.reply(`📰 *FONTES DE NOTÍCIAS*\n\n• Google Notícias (todas as fontes)\n${Object.entries(FONTES).map(([k, [n, , c]]) => `• *${k}* — ${n} (${c})`).join('\n')}\n\nSó de uma: */noticias g1*, */noticias ge*…\nPor tema: */noticias economia*, */noticias tecnologia*, */noticias Neymar*`),
   },
   {
-    name: 'ler', aliases: ['lernoticia'], cat: 'utilidades', uso: 'ler nº', desc: 'abre o link de uma notícia da última lista',
+    name: 'ler', aliases: ['lernoticia'], cat: 'noticias', uso: 'ler nº', desc: 'abre o link de uma notícia da última lista',
     run: (ctx) => {
       const i = ultimas.get(ctx.jid)?.[+ctx.args[0] - 1]
       if (!i) return ctx.reply('Primeiro peça as notícias com */noticias*, depois */ler 1*, */ler 2*…')

@@ -5,7 +5,7 @@ import { tag, num, norm, sameUser, dur } from '../lib/utils.js'
 
 const inicio = Date.now()
 const CATS = {
-  figurinhas: '🖼️ *Figurinhas*', brincadeiras: '🎉 *Brincadeiras*', jogos: '🎮 *Jogos*',
+  figurinhas: '🖼️ *Figurinhas*', brincadeiras: '🎉 *Brincadeiras*', jogos: '🎮 *Jogos*', futebol: '⚽ *Futebol*', noticias: '📰 *Notícias*',
   utilidades: '🧰 *Utilidades*', admin: '🛡️ *Admins*', info: 'ℹ️ *Info*',
 }
 const MAIS_USADOS = [
@@ -16,6 +16,8 @@ const MAIS_USADOS = [
   ['💘', 'ship @pessoa @pessoa', 'quem combina com quem'],
   ['🎮', 'forca', 'jogo da forca no grupo'],
   ['🍾', 'vod', 'verdade ou desafio'],
+  ['⚽', 'jogos', 'jogos de hoje com placar ao vivo'],
+  ['📰', 'noticias', 'principais notícias do momento'],
   ['📢', 'marcar seu aviso', 'marca todo mundo (só admins)'],
 ]
 
@@ -23,7 +25,7 @@ async function menu(ctx) {
   const { lista } = await import('./index.js')
   const p = ctx.prefixo
   const cat = norm(ctx.args[0])
-  const alias = { figurinha: 'figurinhas', fig: 'figurinhas', brincadeira: 'brincadeiras', jogo: 'jogos', util: 'utilidades', utilidade: 'utilidades', adm: 'admin', admins: 'admin' }
+  const alias = { figurinha: 'figurinhas', fig: 'figurinhas', brincadeira: 'brincadeiras', jogo: 'jogos', util: 'utilidades', utilidade: 'utilidades', adm: 'admin', admins: 'admin', fut: 'futebol', bola: 'futebol', noticia: 'noticias', news: 'noticias' }
   const c = alias[cat] || cat
   if (CATS[c]) {
     const cmds = lista.filter((x) => x.cat === c && !x.escondido)
@@ -32,7 +34,7 @@ async function menu(ctx) {
   const site = config.site ? `\n📖 Todos os comandos: ${config.site}/comandos` : ''
   return ctx.reply(
     `${config.emoji} *${config.nomeBot}*\n\n*Os mais usados* 👇\n${MAIS_USADOS.map(([e, u, d]) => `${e} *${p}${u}* — ${d}`).join('\n')}\n\n` +
-      `*Ver mais comandos* 👇\n🖼️ ${p}menu figurinhas\n🎉 ${p}menu brincadeiras\n🎮 ${p}menu jogos\n🧰 ${p}menu utilidades\n🛡️ ${p}menu admin\nℹ️ ${p}menu info\n\n` +
+      `*Ver mais comandos* 👇\n🖼️ ${p}menu figurinhas\n🎉 ${p}menu brincadeiras\n🎮 ${p}menu jogos\n⚽ ${p}menu futebol\n📰 ${p}menu noticias\n🧰 ${p}menu utilidades\n🛡️ ${p}menu admin\nℹ️ ${p}menu info\n\n` +
       `🚀 *Quer um bot só seu?* Mande *${p}criarbot*${site}`
   )
 }
