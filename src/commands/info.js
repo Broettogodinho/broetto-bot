@@ -56,7 +56,7 @@ const cmds = [
         c.texto, '',
         '✅ Nome, foto e menu com a sua cara', '✅ Comandos sob medida (respostas, catálogo, agendamentos…)', '✅ Moderação completa do grupo', '✅ A gente cuida do servidor pra você', '',
         '📞 *Fale com a gente:*',
-        c.whatsapp ? `💬 WhatsApp: https://wa.me/${c.whatsapp}?text=${encodeURIComponent(`Oi! Quero um bot personalizado (vim pelo ${config.nomeBot})`)}` : '',
+        `💬 Chama aqui no privado: https://wa.me/${c.whatsapp || ctx.bot.numero}?text=${encodeURIComponent(`Oi! Quero um bot personalizado (vim pelo ${config.nomeBot})`)}`,
         c.instagram ? `📸 Instagram: ${c.instagram}` : '',
         c.email ? `✉️ ${c.email}` : '',
       ].filter((x, i, a) => x !== '' || a[i - 1] !== '').join('\n').trim())

@@ -24,7 +24,7 @@ export default {
 
   // /criarbot — "quer um bot só seu?" (venda da solução)
   contato: {
-    whatsapp: '5511999999999', // vira link wa.me
+    whatsapp: '', // vazio = usa o próprio número do bot (o pedido chega no WhatsApp do bot)
     instagram: '@broettobot',
     email: '',
     texto: 'Bot personalizado com o nome, a foto e os comandos do seu grupo, da sua loja ou da sua comunidade.',
