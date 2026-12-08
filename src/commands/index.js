@@ -5,10 +5,11 @@ import brincadeiras from './brincadeiras.js'
 import utilidades from './utilidades.js'
 import admin from './admin.js'
 import info from './info.js'
+import acoes from './acoes.js'
 import jogos from '../games.js'
 import { norm } from '../lib/utils.js'
 
-export const lista = [...figurinhas, ...brincadeiras, ...jogos, ...utilidades, ...admin, ...info]
+export const lista = [...figurinhas, ...brincadeiras, ...jogos, ...utilidades, ...admin, ...info, ...acoes]
 export const comandos = new Map()
 
 for (const c of lista) {

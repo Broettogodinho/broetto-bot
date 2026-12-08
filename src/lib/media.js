@@ -304,3 +304,51 @@ export async function ytSearch(q, n = 5) {
 }
 
 export async function bufferDeUrl(url) { return fetchBuffer(url) }
+
+// ---------------- figurinha de ação (/bot chutar @, /bot elogiar @...) ----------------
+const ICONES = {
+  pow: (txt, cor) => `<g transform="translate(400,400)"><polygon points="0,-105 26,-45 92,-72 58,-12 112,20 48,32 62,98 8,58 -34,108 -40,44 -104,52 -62,4 -110,-40 -44,-42 -58,-104 -8,-56" fill="${cor}" stroke="#000" stroke-width="7"/><text y="16" font-family="Impact, Arial Black, sans-serif" font-size="${txt.length > 4 ? 34 : 46}" fill="#fff" stroke="#000" stroke-width="3" paint-order="stroke" text-anchor="middle" transform="rotate(-10)">${txt}</text></g>`,
+  coracao: (_, cor) => `<g transform="translate(408,400) scale(1.25)"><path d="M0,30 C-55,-5 -70,-45 -38,-62 C-18,-72 -4,-60 0,-48 C4,-60 18,-72 38,-62 C70,-45 55,-5 0,30 Z" transform="scale(1.4)" fill="${cor}" stroke="#000" stroke-width="5"/></g>`,
+  estrela: (_, cor) => `<g transform="translate(405,405)"><polygon points="0,-95 26,-30 95,-30 40,12 60,82 0,42 -60,82 -40,12 -95,-30 -26,-30" fill="${cor}" stroke="#000" stroke-width="7"/></g>`,
+  raio: (txt, cor) => `<g transform="translate(400,400)"><polygon points="-20,-110 55,-110 15,-25 70,-25 -40,110 -10,10 -60,10" fill="${cor}" stroke="#000" stroke-width="7"/><text x="-150" y="-60" font-family="Impact, Arial Black, sans-serif" font-size="56" fill="#fff" stroke="#000" stroke-width="4" paint-order="stroke" transform="rotate(-12)">${txt}</text></g>`,
+}
+
+/**
+ * Figurinha com a foto da pessoa + faixa de título + ícone.
+ * efeito: 'girar' | 'vermelho' | 'cinza' | null
+ */
+export async function acaoSticker({ avatar, nome = '?', titulo, cor = '#ff3b30', icone = 'pow', iconeTxt = 'PÁ!', efeito = null }) {
+  const R = 175
+  let foto
+  if (avatar) {
+    let img = sharp(avatar).resize(R * 2, R * 2, { fit: 'cover' })
+    if (efeito === 'vermelho') img = img.tint('#ff4d4d')
+    if (efeito === 'cinza') img = img.grayscale()
+    foto = await img.png().toBuffer()
+  } else {
+    const ini = esc((nome.replace(/[^\p{L}\p{N}]/gu, '')[0] || '?').toUpperCase())
+    foto = await svgPng(`<svg xmlns="http://www.w3.org/2000/svg" width="${R * 2}" height="${R * 2}"><rect width="100%" height="100%" fill="${cor}"/><text x="${R}" y="${R + 55}" font-family="Arial Black, Arial" font-weight="900" font-size="170" fill="#fff" text-anchor="middle">${ini}</text></svg>`)
+  }
+  const circulo = Buffer.from(`<svg width="${R * 2}" height="${R * 2}"><circle cx="${R}" cy="${R}" r="${R}"/></svg>`)
+  foto = await sharp(foto).composite([{ input: circulo, blend: 'dest-in' }]).png().toBuffer()
+  const borda = await svgPng(`<svg xmlns="http://www.w3.org/2000/svg" width="${R * 2 + 16}" height="${R * 2 + 16}"><circle cx="${R + 8}" cy="${R + 8}" r="${R + 4}" fill="none" stroke="${cor}" stroke-width="10"/></svg>`)
+  let rosto = await sharp({ create: { width: R * 2 + 16, height: R * 2 + 16, channels: 4, background: TRANSP } })
+    .composite([{ input: foto, left: 8, top: 8 }, { input: borda, left: 0, top: 0 }]).png().toBuffer()
+  if (efeito === 'girar') {
+    const lado = R * 2 + 16
+    const g = await sharp(rosto).rotate(-18, { background: TRANSP }).png().toBuffer({ resolveWithObject: true })
+    const off = Math.floor((g.info.width - lado) / 2)
+    rosto = await sharp(g.data).extract({ left: off, top: off, width: lado, height: lado }).png().toBuffer()
+  }
+
+  const t = esc(titulo.toUpperCase().slice(0, 18))
+  const fsz = Math.min(64, Math.floor(470 / (t.length * 0.62)))
+  const camada = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512">
+    <rect x="16" y="14" width="480" height="${fsz + 34}" rx="22" fill="${cor}" stroke="#000" stroke-width="6"/>
+    <text x="256" y="${14 + fsz + 10}" font-family="Impact, Arial Black, sans-serif" font-size="${fsz}" fill="#fff" stroke="#000" stroke-width="5" paint-order="stroke" text-anchor="middle" letter-spacing="2">${t}</text>
+    ${(ICONES[icone] || ICONES.pow)(esc(iconeTxt), cor)}
+  </svg>`
+  return sharp({ create: { width: 512, height: 512, channels: 4, background: TRANSP } })
+    .composite([{ input: rosto, left: 256 - (R + 8), top: 118 }, { input: Buffer.from(camada), left: 0, top: 0 }])
+    .webp({ quality: 85 }).toBuffer()
+}

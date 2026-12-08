@@ -85,7 +85,6 @@ const cmds = [
     },
   }),
   A({ name: 'antifake', uso: 'antifake on|off', desc: 'remove números de fora do Brasil', run: (ctx) => onoff((ctx.cmd = 'antifake', ctx), 'antifake', '🌍 Anti-fake', { extra: `DDIs liberados: ${ctx.g.permddi.join(', ')} (/permddi)` }) }),
-  A({ name: 'bot', uso: 'bot on|off', desc: 'liga/desliga o bot no grupo', run: (ctx) => onoff((ctx.cmd = 'bot', ctx), 'bot', '🤖 Bot') }),
   { name: 'regras', cat: 'admin', grupo: true, desc: 'mostra as regras', run: (ctx) => ctx.reply(ctx.g.regras ? `📜 *REGRAS*\n\n${ctx.g.regras}` : 'Sem regras definidas. Admins: /setregras texto') },
   A({ name: 'setregras', uso: 'setregras texto', desc: 'define as regras', run: (ctx) => { if (!ctx.text) return ctx.reply('Use: /setregras 1. Respeito...'); ctx.g.regras = ctx.text; save(); return ctx.reply('📜 Regras salvas!') } }),
   A({

@@ -132,7 +132,7 @@ export async function handleMessage(bot, m) {
     if (!g.bot && !(cmd.name === 'bot' && isAdmin)) return
     if (g.soadm && !isAdmin) return
     if (g.bloqcmd.includes(cmd.name) && !isAdmin) return ctx.reply('🚫 Esse comando está desligado neste grupo.')
-    if (!g.brincadeiras && ['brincadeiras', 'jogos'].includes(cmd.cat)) return ctx.reply('🎮 Brincadeiras e jogos estão desligados neste grupo.')
+    if (!g.brincadeiras && cmd.name !== 'bot' && ['brincadeiras', 'jogos'].includes(cmd.cat)) return ctx.reply('🎮 Brincadeiras e jogos estão desligados neste grupo.')
     if (g.tempocmd && !isAdmin) {
       const k = jid + sender
       if (Date.now() - (cooldown.get(k) || 0) < g.tempocmd * 1000) return
