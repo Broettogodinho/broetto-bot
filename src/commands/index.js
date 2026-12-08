@@ -6,10 +6,12 @@ import utilidades from './utilidades.js'
 import admin from './admin.js'
 import info from './info.js'
 import acoes from './acoes.js'
+import futebol from './futebol.js'
+import noticias from './noticias.js'
 import jogos from '../games.js'
 import { norm } from '../lib/utils.js'
 
-export const lista = [...figurinhas, ...brincadeiras, ...jogos, ...utilidades, ...admin, ...info, ...acoes]
+export const lista = [...figurinhas, ...brincadeiras, ...jogos, ...utilidades, ...admin, ...info, ...acoes, ...futebol, ...noticias]
 export const comandos = new Map()
 
 for (const c of lista) {

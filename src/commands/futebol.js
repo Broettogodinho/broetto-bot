@@ -1,0 +1,174 @@
+// Futebol: jogos do dia, ao vivo, tabela e agenda do time (API pública de placares da ESPN, sem chave)
+import { fetchJson, norm, agora } from '../lib/utils.js'
+
+const API = 'https://site.api.espn.com/apis/site/v2/sports/soccer'
+const API_TABELA = 'https://site.api.espn.com/apis/v2/sports/soccer'
+
+export const LIGAS = {
+  brasileirao: ['bra.1', 'Brasileirão Série A', ['serie a', 'seriea', 'br', 'brasileiro', 'brasil']],
+  serieb: ['bra.2', 'Brasileirão Série B', ['serie b', 'b']],
+  copadobrasil: ['bra.copa_do_brazil', 'Copa do Brasil', ['copa do brasil', 'cdb']],
+  libertadores: ['conmebol.libertadores', 'Libertadores', ['liberta', 'lib']],
+  sulamericana: ['conmebol.sudamericana', 'Sul-Americana', ['sula', 'sudamericana']],
+  paulistao: ['bra.camp.paulista', 'Paulistão', ['paulista']],
+  carioca: ['bra.camp.carioca', 'Carioca', ['cariocao']],
+  champions: ['uefa.champions', 'Champions League', ['ucl', 'liga dos campeoes']],
+  premier: ['eng.1', 'Premier League', ['inglaterra', 'ingles', 'epl']],
+  laliga: ['esp.1', 'La Liga', ['espanha', 'espanhol']],
+  italiano: ['ita.1', 'Serie A Italiana', ['italia', 'calcio']],
+  bundesliga: ['ger.1', 'Bundesliga', ['alemanha', 'alemao']],
+  frances: ['fra.1', 'Ligue 1', ['franca', 'ligue1']],
+  mls: ['usa.1', 'MLS', ['eua']],
+  mundial: ['fifa.cwc', 'Mundial de Clubes', ['mundialdeclubes']],
+  copadomundo: ['fifa.world', 'Copa do Mundo', ['copa', 'mundo']],
+}
+const PRINCIPAIS = ['brasileirao', 'serieb', 'copadobrasil', 'libertadores', 'sulamericana', 'champions', 'premier', 'laliga']
+
+function acharLiga(txt) {
+  const t = norm(txt).replace(/\s+/g, ' ')
+  if (!t) return null
+  for (const [k, [, , apelidos]] of Object.entries(LIGAS)) if (k === t.replace(/\s/g, '') || apelidos.includes(t)) return k
+  return null
+}
+const dataAPI = (ts) => { const a = agora(ts); return `${a.ano}${String(a.mes).padStart(2, '0')}${String(a.dia).padStart(2, '0')}` }
+const horaBR = (iso) => agora(new Date(iso).getTime()).hm
+
+async function jogosDaLiga(liga, dia) {
+  const [id, nome] = LIGAS[liga]
+  const r = await fetchJson(`${API}/${id}/scoreboard?dates=${dia}&lang=pt&region=br`).catch(() => null)
+  return (r?.events || []).map((e) => ({ ...resumoJogo(e), liga: nome }))
+}
+
+function resumoJogo(e) {
+  const c = e.competitions?.[0] || {}
+  const casa = c.competitors?.find((x) => x.homeAway === 'home') || c.competitors?.[0]
+  const fora = c.competitors?.find((x) => x.homeAway === 'away') || c.competitors?.[1]
+  const st = e.status?.type || c.status?.type || {}
+  return {
+    casa: casa?.team?.shortDisplayName || casa?.team?.displayName || '?',
+    fora: fora?.team?.shortDisplayName || fora?.team?.displayName || '?',
+    gc: casa?.score ?? '', gf: fora?.score ?? '',
+    estado: st.state, // pre | in | post
+    detalhe: st.shortDetail || st.detail || '',
+    hora: horaBR(e.date), data: agora(new Date(e.date).getTime()).data,
+  }
+}
+
+function linhaJogo(j) {
+  if (j.estado === 'in') return `🔴 ${j.casa} *${j.gc} x ${j.gf}* ${j.fora}  _${j.detalhe}_`
+  if (j.estado === 'post') return `✅ ${j.casa} *${j.gc} x ${j.gf}* ${j.fora}`
+  return `🕒 ${j.hora}  ${j.casa} x ${j.fora}`
+}
+
+function agrupar(jogos) {
+  const por = {}
+  for (const j of jogos) (por[j.liga] ??= []).push(j)
+  return Object.entries(por).map(([l, js]) => `🏆 *${l}*\n${js.map(linhaJogo).join('\n')}`).join('\n\n')
+}
+
+async function jogosDoDia(ligas, dia) {
+  const lista = await Promise.all(ligas.map((l) => jogosDaLiga(l, dia)))
+  return lista.flat()
+}
+
+// ---------- agenda de um time ----------
+async function acharTime(nome) {
+  const alvo = norm(nome)
+  for (const liga of ['brasileirao', 'serieb', 'libertadores', 'premier', 'laliga', 'italiano', 'bundesliga', 'frances', 'champions']) {
+    const r = await fetchJson(`${API}/${LIGAS[liga][0]}/teams`).catch(() => null)
+    const times = r?.sports?.[0]?.leagues?.[0]?.teams?.map((t) => t.team) || []
+    const t = times.find((x) => [x.displayName, x.shortDisplayName, x.name, x.nickname, x.abbreviation].filter(Boolean).map(norm).some((n) => n === alvo))
+      || times.find((x) => [x.displayName, x.shortDisplayName, x.name].filter(Boolean).map(norm).some((n) => n.includes(alvo) || alvo.includes(n)))
+    if (t) return { time: t, liga }
+  }
+  return null
+}
+
+export default [
+  {
+    name: 'jogos', aliases: ['jogoshoje', 'placar', 'placares', 'futebol'], cat: 'utilidades', lento: true,
+    uso: 'jogos [liga] [amanha|ontem]', desc: 'jogos do dia com placar e horário (Brasileirão, Libertadores, Champions…)',
+    run: async (ctx) => {
+      let dias = 0
+      const resto = ctx.args.filter((a) => {
+        const n = norm(a)
+        if (n === 'amanha') { dias = 1; return false }
+        if (n === 'ontem') { dias = -1; return false }
+        if (n === 'hoje') return false
+        return true
+      }).join(' ')
+      const liga = acharLiga(resto)
+      if (resto && !liga) return ctx.reply(`❓ Não conheço a liga "${resto}". Veja em */ligas*`)
+      const ts = Date.now() + dias * 86400e3
+      const jogos = await jogosDoDia(liga ? [liga] : PRINCIPAIS, dataAPI(ts))
+      const quando = dias === 1 ? 'amanhã' : dias === -1 ? 'ontem' : 'hoje'
+      if (!jogos.length) return ctx.reply(`⚽ Nenhum jogo ${quando}${liga ? ` no ${LIGAS[liga][1]}` : ' nas principais ligas'}.\nTente */jogos amanha* ou */jogos ${liga || 'champions'}*`)
+      return ctx.reply(`⚽ *JOGOS DE ${quando.toUpperCase()}* (${agora(ts).data})\n_horário de Brasília_\n\n${agrupar(jogos)}`)
+    },
+  },
+  {
+    name: 'aovivo', aliases: ['live'], cat: 'utilidades', lento: true, desc: 'jogos rolando agora',
+    run: async (ctx) => {
+      const jogos = (await jogosDoDia(Object.keys(LIGAS), dataAPI(Date.now()))).filter((j) => j.estado === 'in')
+      if (!jogos.length) return ctx.reply('🔴 Nenhum jogo ao vivo agora. Veja */jogos* para os horários de hoje.')
+      return ctx.reply(`🔴 *AO VIVO AGORA*\n\n${agrupar(jogos)}`)
+    },
+  },
+  {
+    name: 'tabela', aliases: ['classificacao'], cat: 'utilidades', lento: true, uso: 'tabela [liga]', desc: 'classificação do campeonato (padrão: Brasileirão)',
+    run: async (ctx) => {
+      const liga = acharLiga(ctx.text) || (ctx.text ? null : 'brasileirao')
+      if (!liga) return ctx.reply(`❓ Não conheço a liga "${ctx.text}". Veja em */ligas*`)
+      const [id, nome] = LIGAS[liga]
+      const r = await fetchJson(`${API_TABELA}/${id}/standings?lang=pt&region=br`)
+      const grupos = (r.children?.length ? r.children : [r]).filter((g) => g.standings?.entries?.length)
+      if (!grupos.length) return ctx.reply(`📊 Tabela do ${nome} indisponível agora (campeonato fora de temporada ou em mata-mata).`)
+      const stat = (e, n) => e.stats?.find((s) => s.name === n)
+      const blocos = grupos.slice(0, 8).map((g) => {
+        const linhas = g.standings.entries
+          .map((e) => ({ e, pos: stat(e, 'rank')?.value ?? 0 }))
+          .sort((a, b) => a.pos - b.pos)
+          .map(({ e }, i, arr) => {
+            const pos = i + 1
+            const icone = liga === 'brasileirao' ? (pos <= 4 ? '🟦' : pos <= 6 ? '🟩' : pos > arr.length - 4 ? '🟥' : '▫️') : '▫️'
+            const nomeT = (e.team.shortDisplayName || e.team.displayName).slice(0, 14)
+            return `${icone}${String(pos).padStart(2, ' ')}. ${nomeT} — *${stat(e, 'points')?.displayValue ?? '?'}* pts (${stat(e, 'gamesPlayed')?.displayValue ?? '?'}j, SG ${stat(e, 'pointDifferential')?.displayValue ?? '?'})`
+          })
+        return `${grupos.length > 1 ? `*${g.name || g.abbreviation}*\n` : ''}${linhas.join('\n')}`
+      })
+      const legenda = liga === 'brasileirao' ? '\n\n🟦 Libertadores  🟩 pré-Liberta  🟥 rebaixamento' : ''
+      return ctx.reply(`📊 *${nome.toUpperCase()}*\n\n${blocos.join('\n\n')}${legenda}`)
+    },
+  },
+  {
+    name: 'time', aliases: ['agenda', 'proximojogo'], cat: 'utilidades', lento: true, uso: 'time nome', desc: 'últimos resultados e próximos jogos de um time',
+    run: async (ctx) => {
+      if (!ctx.text) return ctx.reply('Use: /time Corinthians')
+      const achado = await acharTime(ctx.text)
+      if (!achado) return ctx.reply(`❓ Não achei o time "${ctx.text}". Tente o nome como aparece na tabela (ex.: /time Palmeiras).`)
+      const { time, liga } = achado
+      const [id] = LIGAS[liga]
+      const [passados, futuros] = await Promise.all([
+        fetchJson(`${API}/${id}/teams/${time.id}/schedule?lang=pt&region=br`).catch(() => null),
+        fetchJson(`${API}/${id}/teams/${time.id}/schedule?fixture=true&lang=pt&region=br`).catch(() => null),
+      ])
+      const ult = (passados?.events || []).map(resumoJogo).filter((j) => j.estado === 'post').slice(-5)
+      const prox = (futuros?.events || []).map(resumoJogo).filter((j) => j.estado !== 'post').slice(0, 5)
+      const vivo = [...(passados?.events || []), ...(futuros?.events || [])].map(resumoJogo).find((j) => j.estado === 'in')
+      const fmtProx = (j) => `📅 ${j.data} ${j.hora} — ${j.casa} x ${j.fora}`
+      const fmtUlt = (j) => `${j.data}  ${j.casa} *${j.gc} x ${j.gf}* ${j.fora}`
+      return ctx.reply([
+        `⚽ *${time.displayName.toUpperCase()}*`,
+        vivo ? `\n🔴 *AO VIVO:* ${vivo.casa} *${vivo.gc} x ${vivo.gf}* ${vivo.fora} _${vivo.detalhe}_` : '',
+        prox.length ? `\n*Próximos jogos*\n${prox.map(fmtProx).join('\n')}` : '\n_Sem próximos jogos na agenda._',
+        ult.length ? `\n*Últimos resultados*\n${ult.reverse().map(fmtUlt).join('\n')}` : '',
+        '\n_horário de Brasília_',
+      ].filter(Boolean).join('\n'))
+    },
+  },
+  {
+    name: 'ligas', aliases: ['campeonatos'], cat: 'utilidades', desc: 'ligas disponíveis para /jogos e /tabela',
+    run: (ctx) => ctx.reply(`🏆 *LIGAS*\n\n${Object.entries(LIGAS).map(([k, [, n]]) => `• *${k}* — ${n}`).join('\n')}\n\nEx.: */jogos libertadores*, */tabela premier*, */jogos amanha*`),
+  },
+]
+
