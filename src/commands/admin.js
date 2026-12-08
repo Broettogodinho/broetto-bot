@@ -2,6 +2,7 @@ import { membro, save } from '../db.js'
 import { tag, num, bare, norm, sameUser, findParticipant, validaHora, fmtHora, phoneOf, dur, rand } from '../lib/utils.js'
 import { TIPOS_ANTI, advertir } from '../guards.js'
 import config from '../../config.js'
+import { resumo, todas, esquecer, limpar } from '../lib/aprender.js'
 
 const onoff = (ctx, campo, rotulo, { extra } = {}) => {
   const v = norm(ctx.args[0])
@@ -359,4 +360,48 @@ const cmds = [
   { name: 'ativarbot', cat: 'admin', grupo: true, escondido: true, desc: 'ativa o bot no grupo (marcando o bot)', run: (ctx) => ctx.reply('✅ Já estou ativo neste grupo. Mande */menu*.') },
 ]
 
-export default cmds
+
+const NOMES_TIPO = { xingou: 'xingou', elogio: 'elogio', risada: 'risada', saudacao: 'saudação', pergunta: 'pergunta', desculpa: 'desculpa', triste: 'triste', outro: 'outros' }
+const modoArg = (a) => (['rage', 'cute'].includes(norm(a)) ? norm(a) : null)
+const aprendizado = [
+  A({
+    name: 'aprender', aliases: ['aprendizado'], uso: 'aprender on|off', desc: 'liga/desliga o bot aprender frases novas de rage/cute com a conversa deste grupo',
+    run: (ctx) => {
+      const v = norm(ctx.args[0])
+      const ligado = ctx.g.aprender !== false
+      if (!['on', 'off'].includes(v)) return ctx.reply(`🧠 *Aprendizado*: ${ligado ? '✅ ligado' : '❌ desligado'}\n\nO bot aprende xingamentos (rage) e carinhos (cute) que vocês usam quando falam com ele ou respondem alguém, e reaproveita em todos os grupos.\nNão aprende: links, números, nomes, preconceito, ameaça, nada sexual.\n\n/aprender on | off\n/aprendidos rage | cute`)
+      ctx.g.aprender = v === 'on'
+      save()
+      return ctx.reply(v === 'on' ? '🧠 Pronto, tô de ouvido ligado. Vou aprender umas expressões novas com vocês 👀' : '🙉 Beleza, não aprendo mais nada deste grupo.')
+    },
+  }),
+  {
+    name: 'aprendidos', cat: 'admin', uso: 'aprendidos rage|cute', desc: 'mostra as frases que o bot aprendeu',
+    run: (ctx) => {
+      const modo = modoArg(ctx.args[0])
+      if (!modo) {
+        const linha = (m) => { const r = resumo(m); const tot = r.reduce((s, [, n]) => s + n, 0); return `${m === 'rage' ? '😡 Rage' : '🥰 Cute'}: *${tot}* frases${tot ? `\n   ${r.map(([t, n]) => `${NOMES_TIPO[t] || t} ${n}`).join(' · ')}` : ''}` }
+        return ctx.reply(`🧠 *O que eu aprendi*\n\n${linha('rage')}\n${linha('cute')}\n\nVer as frases: /aprendidos rage ou /aprendidos cute`)
+      }
+      const l = todas(modo).slice(0, 25)
+      if (!l.length) return ctx.reply(`Ainda não aprendi nada de ${modo}. Conversem comigo com o /${modo} ligado 😏`)
+      return ctx.reply(`🧠 *Últimas frases de ${modo}* (${l.length})\n\n${l.map((x, i) => `${i + 1}. ${x.t} _(${NOMES_TIPO[x.tipo] || x.tipo}${x.c > 1 ? `, ${x.c}x` : ''})_`).join('\n')}\n\n🗑️ Dono apaga com /esquecer ${modo} trecho`)
+    },
+  },
+  {
+    name: 'esquecer', cat: 'admin', dono: true, uso: 'esquecer rage|cute trecho', desc: 'apaga frases aprendidas que contêm o trecho (só dono)',
+    run: (ctx) => {
+      const modo = modoArg(ctx.args[0])
+      const trecho = ctx.args.slice(1).join(' ')
+      if (!modo || trecho.length < 2) return ctx.reply('Use: /esquecer rage trecho da frase\nou: /esquecer cute trecho da frase')
+      const n = esquecer(modo, trecho)
+      return ctx.reply(n ? `🗑️ Esqueci ${n} frase(s) de ${modo}.` : 'Não achei nenhuma frase com esse trecho.')
+    },
+  },
+  {
+    name: 'limparaprendido', cat: 'admin', dono: true, uso: 'limparaprendido [rage|cute]', desc: 'apaga tudo que o bot aprendeu (só dono)',
+    run: (ctx) => { const modo = modoArg(ctx.args[0]); limpar(modo); return ctx.reply(`🧹 Apaguei tudo que eu tinha aprendido${modo ? ` de ${modo}` : ''}.`) },
+  },
+]
+
+export default [...cmds, ...aprendizado]

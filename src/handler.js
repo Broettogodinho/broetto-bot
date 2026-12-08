@@ -8,6 +8,7 @@ import { games } from './games.js'
 import { electedBot } from './sessions.js'
 import { pick, norm, num, tag, bare, sameUser, findParticipant, dur, isPn } from './lib/utils.js'
 import { ROAST, RAGE, respostaRage, respostaCute, CUTE_PREFIXO } from './lib/content.js'
+import { aprender, fraseAprendida } from './lib/aprender.js'
 import { imageToWebp, videoToWebp, addExif } from './lib/media.js'
 import { logger } from './bot.js'
 import { donoJid, registrarRepasse } from './commands/dono.js'
@@ -178,8 +179,10 @@ async function extras(ctx) {
   // modo rage "como gente": responde quem marca o bot ou responde uma mensagem dele
   // (e, se configurado, uma % das outras mensagens)
   const modo = g.rage ? 'rage' : g.cute ? 'cute' : null
+  const falouComigo = ctx.mentions.some((x) => ctx.bot.ids().some((i) => sameUser(i, x))) || !!ctx.quoted?.key?.fromMe
+  // aprende frases novas (rage/cute) com a conversa do grupo
+  if (!games.has(ctx.jid)) try { aprender(ctx, { falouComigo }) } catch (e) { console.error('aprender:', e.message) }
   if (modo && !ctx.m.key.fromMe && !games.has(ctx.jid)) {
-    const falouComigo = ctx.mentions.some((x) => ctx.bot.ids().some((i) => sameUser(i, x))) || !!ctx.quoted?.key?.fromMe
     const extra = ((modo === 'rage' ? g.rageExtra : g.cuteExtra) ?? 0) / 100
     const agora = Date.now()
     const k = ctx.jid + ctx.sender
@@ -187,7 +190,7 @@ async function extras(ctx) {
       rageUltimo.set(k, agora)
       await ctx.bot.sock.sendPresenceUpdate?.('composing', ctx.jid).catch?.(() => {})
       await new Promise((r) => setTimeout(r, 800 + Math.random() * 1500))
-      await ctx.reply(modo === 'rage' ? respostaRage(ctx.body, ctx.nome) : respostaCute(ctx.body, ctx.nome))
+      await ctx.reply(fraseAprendida(modo, ctx.body, ctx.nome) || (modo === 'rage' ? respostaRage(ctx.body, ctx.nome) : respostaCute(ctx.body, ctx.nome)))
       return
     }
   }
