@@ -315,7 +315,7 @@ const cmds = [
         `${s(g.bot)} bot ligado`, `${s(g.antilink !== 'off')} anti-link (${g.antilink})`, `${s(g.antifake)} anti-fake`, `${s(g.antipalavra)} anti-palavrão`,
         `${s(g.antiflood)} anti-flood`, `${s(g.captcha)} captcha`, `${s(g.bemvindo.on)} boas-vindas`, `${s(g.saida.on)} aviso de saída`,
         `${s(g.autosticker)} autosticker`, `${s(g.antiapagar)} anti-apagar`, `${s(g.antieditar)} anti-editar`, `${s(g.soadm)} só admins`,
-        `${s(g.brincadeiras)} brincadeiras`, `${s(g.rage)} modo rage`, `🚫 anti: ${antis.join(', ') || 'nada'}`,
+        `${s(g.brincadeiras)} brincadeiras`, `${s(g.rage)} modo rage${g.rage ? ` (${g.rageChance ?? 100}%)` : ''}`, `🚫 anti: ${antis.join(', ') || 'nada'}`,
         `⚠️ adv máx: ${g.maxadv} · ⏱️ intervalo: ${g.tempocmd}s · 🔇 mutados: ${g.mutados.length}`,
         `⏰ abre: ${g.abrirgp || '-'} · fecha: ${g.fechargp || '-'} · 📅 agendas: ${g.agendas.length}`,
       ].join('\n'))
@@ -330,8 +330,15 @@ const cmds = [
     },
   }),
   A({
-    name: 'rage', uso: 'rage on|off', desc: 'modo "agressivo": responde com ignorância (zoeira leve)',
-    run: (ctx) => onoff((ctx.cmd = 'rage', ctx), 'rage', '😡 Modo rage', { extra: 'Agora eu respondo com má vontade 😤' }),
+    name: 'rage', uso: 'rage on|off [chance%]', desc: 'modo agressivo: xinga qualquer mensagem do grupo (palavrão liberado)',
+    run: (ctx) => {
+      const v = norm(ctx.args[0])
+      if (!['on', 'off'].includes(v)) return ctx.reply(`Use: /rage on [chance%] | off\nEx.: /rage on 30 → xinga 30% das mensagens\nAgora: ${ctx.g.rage ? `on (${ctx.g.rageChance ?? 100}%)` : 'off'}`)
+      ctx.g.rage = v === 'on'
+      if (v === 'on') { const c = parseInt(ctx.args[1]); ctx.g.rageChance = c >= 1 && c <= 100 ? c : 100 }
+      save()
+      return ctx.reply(v === 'on' ? `😡 *MODO RAGE LIGADO* (${ctx.g.rageChance}% das mensagens)\nAgora qualquer um que falar vai ouvir. Vocês pediram, caralho. 🤬` : '😇 Modo rage desligado. Voltei a ser educado.')
+    },
   }),
 ]
 

@@ -7,7 +7,7 @@ import { guard, onDeleteOrEdit } from './guards.js'
 import { games } from './games.js'
 import { electedBot } from './sessions.js'
 import { pick, norm, num, tag, bare, sameUser, findParticipant, dur, isPn } from './lib/utils.js'
-import { ROAST } from './lib/content.js'
+import { ROAST, RAGE } from './lib/content.js'
 import { imageToWebp, videoToWebp, addExif } from './lib/media.js'
 import { logger } from './bot.js'
 
@@ -65,7 +65,7 @@ export async function handleMessage(bot, m) {
     send: (text, mentionList = []) => bot.sock.sendMessage(jid, { text, mentions: mentionList }),
     reply: async (c, extra = {}) => {
       if (typeof c === 'string') {
-        if (g?.rage && ctx.emComando && Math.random() < 0.6) c = `_${pick(ROAST)}_\n\n${c}`
+        if (g?.rage && ctx.emComando && Math.random() < 0.6) c = `_${pick(RAGE).replaceAll('{nome}', (ctx.nome || 'otário').split(' ')[0])}_\n\n${c}`
         c = { text: c }
       }
       return bot.sock.sendMessage(jid, { ...c, ...extra }, { quoted: m })
@@ -158,8 +158,19 @@ export async function handleMessage(bot, m) {
 }
 
 /** respostas automáticas e autosticker */
+const rageUltimo = new Map()
 async function extras(ctx) {
   const { g, body, type } = ctx
+  if (g.rage && !ctx.m.key.fromMe && !games.has(ctx.jid)) {
+    const agora = Date.now()
+    const chance = (g.rageChance ?? 100) / 100
+    if (agora - (rageUltimo.get(ctx.jid) || 0) > 3000 && Math.random() < chance) {
+      rageUltimo.set(ctx.jid, agora)
+      const nome = (ctx.nome || 'otário').split(' ')[0]
+      await ctx.reply(pick(RAGE).replaceAll('{nome}', nome))
+      return
+    }
+  }
   if (body && Object.keys(g.respostas).length) {
     const t = norm(body)
     const gat = Object.keys(g.respostas).find((k) => t === norm(k) || (` ${t} `).includes(` ${norm(k)} `))
