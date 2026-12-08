@@ -1,6 +1,6 @@
 // Futebol: jogos do dia, ao vivo, tabela e agenda do time (API pública de placares da ESPN, sem chave)
 import config from '../../config.js'
-import { fetchJson, norm, agora } from '../lib/utils.js'
+import { fetchJson, fetchBuffer, norm, agora } from '../lib/utils.js'
 
 const API = 'https://site.api.espn.com/apis/site/v2/sports/soccer'
 const API_TABELA = 'https://site.api.espn.com/apis/v2/sports/soccer'
@@ -91,7 +91,7 @@ const EMOJI_LIGA = { brasileirao: '🇧🇷', serieb: '🇧🇷', copadobrasil: 
 const LIGAS_AGENDA = ['brasileirao', 'copadobrasil', 'libertadores', 'sulamericana', 'serieb', 'paulistao', 'carioca', 'champions', 'premier', 'laliga', 'italiano', 'bundesliga', 'frances', 'mundial', 'copadomundo']
 
 /** texto da agenda do dia (dias: 0 hoje, 1 amanhã). Devolve null se não houver jogos. */
-export async function textoAgenda(dias = 0) {
+async function agendaEspn(dias = 0) {
   const ts = Date.now() + dias * 86400e3
   const a = agora(ts)
   const porLiga = await Promise.all(LIGAS_AGENDA.map(async (l) => [l, await jogosDaLiga(l, dataAPI(ts))]))
@@ -109,6 +109,88 @@ export async function textoAgenda(dias = 0) {
   })
   const titulo = dias === 1 ? 'AGENDA DE AMANHÃ' : 'AGENDA DO DIA'
   return `⚽📅 *${titulo}* — ${SEMANA[a.semana]}, ${a.data}\n_${total} jogo${total > 1 ? 's' : ''} · horário de Brasília_\n\n${blocos.join('\n\n')}\n\n_📺 canais por campeonato, podem mudar. Placar ao vivo: /aovivo_`
+}
+
+// ---------- onde passa cada jogo: futebolnatv.com.br (HTML público, robots liberado) ----------
+const FNTV = 'https://www.futebolnatv.com.br'
+const limpa = (h) => (h || '').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&#0?39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim()
+
+/** jogos do dia com canais, como aparecem no futebolnatv (dias: -1 ontem, 0 hoje, 1 amanhã) */
+export async function jogosNaTv(dias = 0) {
+  const caminho = dias === 1 ? '/jogos-amanha' : dias === -1 ? '/jogos-ontem' : '/'
+  const html = (await fetchBuffer(FNTV + caminho)).toString('utf8')
+  return html.split(/<article class="match[^"]*"/).slice(1).map((a) => {
+    a = a.slice(0, a.indexOf('</article>'))
+    const head = (a.match(/<div class="m-head">([\s\S]*?)<\/div>/) || [])[1] || ''
+    const canaisHtml = (a.match(/<div class="m-channels">([\s\S]*?)<\/div>/) || [])[1] || ''
+    const [casa, fora] = [...a.matchAll(/<span class="m-name">([\s\S]*?)<\/span>/g)].map((m) => limpa(m[1]))
+    return {
+      liga: limpa((head.match(/<b>([\s\S]*?)<\/b>/) || [])[1]),
+      hora: limpa((a.match(/<div class="m-time">\s*<strong>([\s\S]*?)<\/strong>/) || [])[1]),
+      casa, fora,
+      canais: [...canaisHtml.matchAll(/<b>([\s\S]*?)<\/b>/g)].map((m) => limpa(m[1])).filter(Boolean),
+      status: (a.match(/data-status="([^"]+)"/) || [])[1] || '',
+    }
+  }).filter((j) => j.casa && j.fora)
+}
+
+// compara nomes de times entre fontes ("Man City" x "Manchester City", "Villareal" x "Villarreal")
+const nomeTime = (t) => norm(t).replace(/\bman\b/g, 'manchester').replace(/\butd\b/g, 'united').replace(/\b(fc|cf|sc|ec|ac|afc|club|clube|de|da|do)\b/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim()
+function mesmoTime(a, b) {
+  const x = nomeTime(a), y = nomeTime(b)
+  if (!x || !y) return false
+  if (x === y || x.includes(y) || y.includes(x)) return true
+  const tx = x.split(' ').filter((p) => p.length >= 4), ty = y.split(' ').filter((p) => p.length >= 4)
+  return tx.some((p) => ty.some((q) => p.slice(0, 5) === q.slice(0, 5)))
+}
+
+function emojiLiga(nome) {
+  const n = norm(nome)
+  if (/copa do brasil/.test(n)) return '🏆'
+  if (/brasileir|paulista|carioca|mineiro|gaucho|baiano|pernambucano|cearense|paranaense/.test(n)) return '🇧🇷'
+  if (/libertadores|sul-americana|sulamericana|conmebol/.test(n)) return '🌎'
+  if (/champions|europa league|conference/.test(n)) return '⭐'
+  if (/premier|ingles|inglaterra|fa cup/.test(n)) return '🏴'
+  if (/la liga|espanhol|copa do rei/.test(n)) return '🇪🇸'
+  if (/italian|serie a tim|coppa/.test(n)) return '🇮🇹'
+  if (/bundesliga|alem/.test(n)) return '🇩🇪'
+  if (/ligue 1|frances/.test(n)) return '🇫🇷'
+  if (/portug/.test(n)) return '🇵🇹'
+  if (/argentin/.test(n)) return '🇦🇷'
+  if (/feminin/.test(n)) return '👩'
+  if (/mundial|copa do mundo|eliminatorias|amistoso/.test(n)) return '🌍'
+  return '⚽'
+}
+
+/** texto da agenda do dia (dias: 0 hoje, 1 amanhã). Devolve null se não houver jogos. */
+export async function textoAgenda(dias = 0) {
+  let tv = []
+  try { tv = await jogosNaTv(dias) } catch (e) { console.error('futebolnatv:', e.message) }
+  if (!tv.length) return agendaEspn(dias)
+
+  // placar ao vivo/final vem da ESPN (quando der para casar o jogo)
+  const ts = Date.now() + dias * 86400e3
+  const espn = dias === 1 ? [] : (await Promise.all(LIGAS_AGENDA.map((l) => jogosDaLiga(l, dataAPI(ts))))).flat()
+  const placar = (j) => espn.find((e) => e.hora === j.hora && (mesmoTime(e.casa, j.casa) || mesmoTime(e.fora, j.fora)))
+
+  const grupos = new Map()
+  for (const j of tv) {
+    if (!grupos.has(j.liga)) grupos.set(j.liga, [])
+    grupos.get(j.liga).push(j)
+  }
+  const blocos = [...grupos].map(([liga, js]) => {
+    const linhas = js.sort((x, y) => x.hora.localeCompare(y.hora)).map((j) => {
+      const e = placar(j)
+      const tvs = j.canais.length ? `\n      📺 ${j.canais.join(', ')}` : ''
+      if (e?.estado === 'in') return `🔴 ${j.casa} *${e.gc} x ${e.gf}* ${j.fora} _(${e.detalhe})_${tvs}`
+      if (e?.estado === 'post') return `✅ ${j.casa} *${e.gc} x ${e.gf}* ${j.fora}`
+      return `⏰ *${j.hora}* · ${j.casa} x ${j.fora}${tvs}`
+    })
+    return `${emojiLiga(liga)} *${liga.toUpperCase()}*\n${linhas.join('\n')}`
+  })
+  const a = agora(ts)
+  const titulo = dias === 1 ? 'AGENDA DE AMANHÃ' : 'AGENDA DO DIA'
+  return `⚽📅 *${titulo}* — ${SEMANA[a.semana]}, ${a.data}\n_${tv.length} jogo${tv.length > 1 ? 's' : ''} · horário de Brasília_\n\n${blocos.join('\n\n')}\n\n_📺 Onde assistir: futebolnatv.com.br · placar ao vivo: /aovivo_`
 }
 
 export default [
