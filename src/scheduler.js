@@ -23,7 +23,7 @@ async function tick() {
 
   for (const [jid, g] of Object.entries(data.groups)) {
     const bot = sessions.get(g.ultimoBot)
-    if (!bot?.ready || !g.bot) continue
+    if (!bot?.ready || !g.bot || g.ativado === false) continue
     g._feito ??= {}
     const uma = (k, fn) => {
       const chave = a.chaveDia + ' ' + a.hm

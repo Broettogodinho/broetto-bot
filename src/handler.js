@@ -7,7 +7,7 @@ import { guard, onDeleteOrEdit } from './guards.js'
 import { games } from './games.js'
 import { electedBot } from './sessions.js'
 import { pick, norm, num, tag, bare, sameUser, findParticipant, dur, isPn } from './lib/utils.js'
-import { ROAST, RAGE } from './lib/content.js'
+import { ROAST, RAGE, respostaRage } from './lib/content.js'
 import { imageToWebp, videoToWebp, addExif } from './lib/media.js'
 import { logger } from './bot.js'
 
@@ -80,6 +80,17 @@ export async function handleMessage(bot, m) {
     },
     download: (md) => downloadMediaMessage(md.msg, 'buffer', {}, { logger, reuploadRequest: bot.sock.updateMediaMessage }),
     getMeta: () => bot.getMeta(jid),
+  }
+
+  // ---------- grupo ainda não ativado: só aceita /ativarbot marcando o bot ----------
+  if (isGroup && !g.ativado) {
+    if (!/^[/!.]\s*ativarbot\b/i.test(body)) return
+    const marcouBot = mentions.some((x) => bot.ids().some((i) => sameUser(i, x)))
+    if (!marcouBot) return ctx.reply('🤖 Pra me ativar, marque o bot junto: */ativarbot @bot*')
+    if (!isAdmin) return ctx.reply('🛡️ Só admins do grupo podem me ativar.')
+    g.ativado = true
+    save()
+    return ctx.reply(`✅ *${config.nomeBot} ativado neste grupo!* 🔥\nMande */menu* pra ver tudo que eu faço.${isBotAdmin ? '' : '\n🛡️ Me deixe admin pra liberar a moderação.'}`)
   }
 
   // ---------- estatísticas e proteções (grupos) ----------
@@ -161,13 +172,18 @@ export async function handleMessage(bot, m) {
 const rageUltimo = new Map()
 async function extras(ctx) {
   const { g, body, type } = ctx
+  // modo rage "como gente": responde quem marca o bot ou responde uma mensagem dele
+  // (e, se configurado, uma % das outras mensagens)
   if (g.rage && !ctx.m.key.fromMe && !games.has(ctx.jid)) {
+    const falouComigo = ctx.mentions.some((x) => ctx.bot.ids().some((i) => sameUser(i, x))) || !!ctx.quoted?.key?.fromMe
+    const extra = (g.rageExtra ?? 0) / 100
     const agora = Date.now()
-    const chance = (g.rageChance ?? 100) / 100
-    if (agora - (rageUltimo.get(ctx.jid) || 0) > 3000 && Math.random() < chance) {
-      rageUltimo.set(ctx.jid, agora)
-      const nome = (ctx.nome || 'otário').split(' ')[0]
-      await ctx.reply(pick(RAGE).replaceAll('{nome}', nome))
+    const k = ctx.jid + ctx.sender
+    if ((falouComigo || Math.random() < extra) && agora - (rageUltimo.get(k) || 0) > 2500) {
+      rageUltimo.set(k, agora)
+      await ctx.bot.sock.sendPresenceUpdate?.('composing', ctx.jid).catch?.(() => {})
+      await new Promise((r) => setTimeout(r, 800 + Math.random() * 1500))
+      await ctx.reply(respostaRage(ctx.body, ctx.nome))
       return
     }
   }

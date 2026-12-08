@@ -314,7 +314,7 @@ const cmds = [
         `${s(g.bot)} bot ligado`, `${s(g.antilink !== 'off')} anti-link (${g.antilink})`, `${s(g.antifake)} anti-fake`, `${s(g.antipalavra)} anti-palavrão`,
         `${s(g.antiflood)} anti-flood`, `${s(g.captcha)} captcha`, `${s(g.bemvindo.on)} boas-vindas`, `${s(g.saida.on)} aviso de saída`,
         `${s(g.autosticker)} autosticker`, `${s(g.antiapagar)} anti-apagar`, `${s(g.antieditar)} anti-editar`, `${s(g.soadm)} só admins`,
-        `${s(g.brincadeiras)} brincadeiras`, `${s(g.rage)} modo rage${g.rage ? ` (${g.rageChance ?? 100}%)` : ''}`, `🚫 anti: ${antis.join(', ') || 'nada'}`,
+        `${s(g.brincadeiras)} brincadeiras`, `${s(g.rage)} modo rage${g.rage && g.rageExtra ? ` (+${g.rageExtra}%)` : ''}`, `🚫 anti: ${antis.join(', ') || 'nada'}`,
         `⚠️ adv máx: ${g.maxadv} · ⏱️ intervalo: ${g.tempocmd}s · 🔇 mutados: ${g.mutados.length}`,
         `⏰ abre: ${g.abrirgp || '-'} · fecha: ${g.fechargp || '-'} · 📅 agendas: ${g.agendas.length}`,
       ].join('\n'))
@@ -329,16 +329,18 @@ const cmds = [
     },
   }),
   A({
-    name: 'rage', uso: 'rage on|off [chance%]', desc: 'modo agressivo: xinga qualquer mensagem do grupo (palavrão liberado)',
+    name: 'rage', uso: 'rage on|off [chance%]', desc: 'modo agressivo: o bot age como gente e xinga quem marcar ou responder ele',
     run: (ctx) => {
       const v = norm(ctx.args[0])
-      if (!['on', 'off'].includes(v)) return ctx.reply(`Use: /rage on [chance%] | off\nEx.: /rage on 30 → xinga 30% das mensagens\nAgora: ${ctx.g.rage ? `on (${ctx.g.rageChance ?? 100}%)` : 'off'}`)
+      if (!['on', 'off'].includes(v)) return ctx.reply(`Use: */rage on* → xinga quem marcar ou responder o bot\n*/rage on 20* → e ainda se mete em 20% das outras mensagens\n*/rage off* → desliga\n\nAgora: ${ctx.g.rage ? `on${ctx.g.rageExtra ? ` (+${ctx.g.rageExtra}%)` : ''}` : 'off'}`)
       ctx.g.rage = v === 'on'
-      if (v === 'on') { const c = parseInt(ctx.args[1]); ctx.g.rageChance = c >= 1 && c <= 100 ? c : 100 }
+      if (v === 'on') { const c = parseInt(ctx.args[1]); ctx.g.rageExtra = c >= 1 && c <= 100 ? c : 0 }
       save()
-      return ctx.reply(v === 'on' ? `😡 *MODO RAGE LIGADO* (${ctx.g.rageChance}% das mensagens)\nAgora qualquer um que falar vai ouvir. Vocês pediram, caralho. 🤬` : '😇 Modo rage desligado. Voltei a ser educado.')
+      if (v === 'off') return ctx.reply('😇 Modo rage desligado. Voltei a ser educado.')
+      return ctx.reply(`😡 *MODO RAGE LIGADO*\nMarca eu ou responde minha mensagem pra ver o que acontece. 🤬${ctx.g.rageExtra ? `\nE ainda vou me meter em ${ctx.g.rageExtra}% das conversas, caralho.` : ''}`)
     },
   }),
+  { name: 'ativarbot', cat: 'admin', grupo: true, escondido: true, desc: 'ativa o bot no grupo (marcando o bot)', run: (ctx) => ctx.reply('✅ Já estou ativo neste grupo. Mande */menu*.') },
 ]
 
 export default cmds

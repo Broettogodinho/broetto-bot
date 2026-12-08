@@ -236,3 +236,74 @@ export const RAGE = [
   'Foda-se o que tu falou, {nome}.',
   '{nome}, tu é a prova viva de que o Wi-Fi alcança qualquer um.',
 ]
+
+// Rage "como gente": respostas por assunto quando marcam o bot ou respondem ele. {nome} = primeiro nome
+export const RAGE_CONTEXTO = {
+  saudacao: [
+    'Bom dia é o caralho, {nome}. Fala logo o que tu quer.',
+    'Oi pra tu também, {nome}. Agora some.',
+    'Salve, {nome}. Já cansei de você e nem começou o dia.',
+    'Eaí, {nome}. Veio encher o saco de novo?',
+    'Fala, {nome}. Rápido que eu tenho mais o que fazer, porra.',
+  ],
+  pergunta: [
+    'Sei lá, {nome}, tenho cara de Google, caralho?',
+    'Pergunta pro teu pai, {nome}.',
+    'Resposta: não. Próxima pergunta idiota, {nome}?',
+    '{nome}, se tu não sabe, imagina eu que sou um bot com preguiça.',
+    'Boa pergunta, {nome}. Pena que eu tô cagando pra ela.',
+    'Talvez sim, talvez não, talvez vai tomar no cu, {nome}.',
+    'Pesquisa aí, {nome}. Tu tem dedo, porra.',
+  ],
+  xingou: [
+    'Falou o gênio, {nome}. Teu QI cabe numa figurinha.',
+    'Xinga mais, {nome}, que eu adoro ver tu se esforçando.',
+    'Eu sou um bot e mesmo assim tenho mais vida social que tu, {nome}.',
+    'Vai se foder tu também, {nome}. Com carinho.',
+    '{nome}, tua mãe sabe que tu fala assim no grupo?',
+    'Isso doeu tanto quanto tua presença no grupo, {nome}: nada.',
+    'Chora mais, {nome}. Teu choro é meu combustível.',
+  ],
+  elogio: [
+    'Não puxa saco não, {nome}, que eu não vou com a tua cara mesmo assim.',
+    'Eu sei que sou foda, {nome}. Não precisa repetir.',
+    'Valeu, {nome}. Agora vaza.',
+    'Elogio de {nome} vale tanto quanto nota de 3 reais.',
+    'Tá apaixonado, {nome}? Eu sou um bot, porra, se toca.',
+  ],
+  risada: [
+    'Tá rindo de quê, {nome}? A piada é tu.',
+    'KKKKK de cu é rola, {nome}.',
+    'Ri não, {nome}, que tua risada deve ser horrível.',
+    'Isso nem foi engraçado, {nome}. Tu ri de qualquer merda.',
+  ],
+  desculpa: [
+    'Desculpa não, {nome}. Vou lembrar disso pra sempre.',
+    'Tá desculpado, {nome}. Mentira, não tá.',
+    'Foi mal mesmo, {nome}. Tu é sempre mal.',
+  ],
+  outro: [
+    'Ninguém te chamou aqui, {nome}.',
+    'Que porra tu quer comigo, {nome}?',
+    'Fala comigo não, {nome}. Tô de mal.',
+    'Lá vem {nome} encher o saco de novo.',
+    '{nome}, tu marca o bot porque nem gente te responde, né?',
+    'Li e ignorei, {nome}. Ah, não, respondi. Que merda.',
+    'Me deixa em paz, {nome}, caralho.',
+    'Hm. Ok. Tanto faz. Foda-se, {nome}.',
+  ],
+}
+
+export function respostaRage(texto, nome) {
+  const t = (texto || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+  const n = (nome || 'otário').split(' ')[0]
+  let tipo = 'outro'
+  if (/\b(burro|lixo|inutil|merda|bosta|otario|idiota|fdp|vsf|vtnc|porra|caralho|arrombado|vai se|vai tomar|cala a boca|chato|feio)\b/.test(t)) tipo = 'xingou'
+  else if (/(obrigad|valeu|vlw|te amo|amo vc|lindo|gato|melhor bot|brabo|top demais|perfeito|parabens)/.test(t)) tipo = 'elogio'
+  else if (/(desculpa|foi mal|perdao)/.test(t)) tipo = 'desculpa'
+  else if (/(k{3,}|haha|hehe|rsrs|kkk)/.test(t)) tipo = 'risada'
+  else if (/\?\s*$/.test(t) || /^(qual|quem|quando|onde|por que|porque|pq|como|o que|vc|voce|tu) /.test(t)) tipo = 'pergunta'
+  else if (/\b(bom dia|boa tarde|boa noite|oi|ola|eae|e ai|salve|fala|opa)\b/.test(t)) tipo = 'saudacao'
+  const lista = RAGE_CONTEXTO[tipo]
+  return lista[Math.floor(Math.random() * lista.length)].replaceAll('{nome}', n)
+}

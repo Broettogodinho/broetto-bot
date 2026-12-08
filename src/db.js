@@ -29,7 +29,7 @@ const fill = (o, d) => {
 }
 
 const defGrupo = () => ({
-  bot: true, soadm: false, brincadeiras: true, tempocmd: 0, rage: false,
+  ativado: false, bot: true, soadm: false, brincadeiras: true, tempocmd: 0, rage: false, rageExtra: 0,
   antilink: 'off', permlink: [], antifake: false, permddi: ['55'],
   antipalavra: false, palavras: [], antiflood: false, anti: {}, captcha: false,
   listanegra: [], listabranca: [], bloqcmd: [], mutados: [],
@@ -42,7 +42,11 @@ const defGrupo = () => ({
   antiapagar: false, antieditar: false, principal: null, ultimoBot: null, _feito: {},
 })
 
-export const group = (jid) => fill((data.groups[jid] ??= {}), defGrupo())
+export const group = (jid) => {
+  // grupos que já existiam antes da ativação por comando continuam ativos
+  if (data.groups[jid] && !('ativado' in data.groups[jid])) data.groups[jid].ativado = true
+  return fill((data.groups[jid] ??= {}), defGrupo())
+}
 export const user = (jid) => fill((data.users[bare(jid)] ??= {}), { afk: null })
 export const membro = (g, jid) => fill((g.membros[bare(jid)] ??= {}), { msgs: 0, last: 0, adv: 0, nome: '' })
 export const botCfg = (numero) => fill((data.bots[numero] ??= {}), { antiapagar: false, antieditar: false })

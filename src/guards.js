@@ -4,6 +4,7 @@ import { data, group, membro, botCfg, save } from './db.js'
 import { electedBot } from './sessions.js'
 import { tag, num, norm, sameUser, findParticipant, phoneOf, pick } from './lib/utils.js'
 import { PALAVROES } from './lib/content.js'
+import config from '../config.js'
 
 export const TIPOS_ANTI = {
   audio: ['audioMessage'], imagem: ['imageMessage'], video: ['videoMessage'], doc: ['documentMessage', 'documentWithCaptionMessage'],
@@ -137,10 +138,12 @@ export async function onParticipants(bot, ev) {
 
     if (ev.action === 'add') {
       if (ehBot) {
-        await sock.sendMessage(jid, { text: `🤖 Oi, pessoal! Eu sou o bot. Mande */menu* pra ver o que eu faço.\nMe deixe admin pra liberar a moderação 🛡️` })
+        g.ativado = false
+        save()
+        await sock.sendMessage(jid, { text: `🤖 Oi, pessoal! Eu sou o *${config.nomeBot}*.\n\n🔒 Ainda estou *desativado* aqui. Pra me ligar, um admin manda:\n*/ativarbot @${bot.numero}* (marcando o bot)` })
         continue
       }
-      if (!g.bot) continue
+      if (!g.bot || !g.ativado) continue
       if (g.listanegra.some((x) => sameUser(x, id) || (tel && num(x) === tel))) {
         await sock.sendMessage(jid, { text: `🚫 ${tag(id)} está na lista negra.`, mentions: [id] })
         await remove(id)
@@ -179,7 +182,7 @@ export async function onParticipants(bot, ev) {
       await sock.sendMessage(jid, { text: `😢 Perdi o admin.${ligadas.length ? `\nEssas proteções vão parar de funcionar: ${ligadas.join(', ')}.` : ''}\nComandos normais continuam funcionando.` })
       continue
     }
-    if (ev.action === 'remove' && g.saida.on && !ehBot && g.bot) {
+    if (ev.action === 'remove' && g.saida.on && !ehBot && g.bot && g.ativado) {
       const texto = (g.saida.texto || '👋 {membro} saiu do grupo. Vai tarde!').replaceAll('{membro}', tag(id)).replaceAll('{grupo}', meta?.subject || 'grupo')
       await sock.sendMessage(jid, { text: texto, mentions: [id] })
     }
@@ -202,7 +205,7 @@ export async function onDeleteOrEdit(bot, m, pm) {
   let destino = null
   if (isGroup) {
     const g = data.groups[jid]
-    if (!g?.bot) return
+    if (!g?.bot || !g.ativado) return
     if ((await electedBot(jid, bot).catch(() => bot)) !== bot) return
     if (pm.type === REVOKE && g.antiapagar) destino = jid
     if (pm.type === EDIT && g.antieditar) destino = jid
