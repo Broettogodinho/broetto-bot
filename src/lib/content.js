@@ -404,3 +404,48 @@ export function respostaNormal(texto, nome) {
   const l = NORMAL_CONTEXTO[tipo]
   return l[Math.floor(Math.random() * l.length)].replaceAll('{nome}', n)
 }
+
+// Resposta para mídia mandada pro bot (figurinha, foto, áudio...), em cada modo
+const TIPO_MIDIA = {
+  stickerMessage: 'figurinha', imageMessage: 'foto', videoMessage: 'video', ptvMessage: 'video', audioMessage: 'audio',
+  documentMessage: 'doc', documentWithCaptionMessage: 'doc', locationMessage: 'local', liveLocationMessage: 'local',
+  contactMessage: 'contato', contactsArrayMessage: 'contato', pollCreationMessage: 'enquete', pollCreationMessageV2: 'enquete', pollCreationMessageV3: 'enquete',
+}
+const MIDIA = {
+  normal: {
+    figurinha: ['Boa figurinha, {nome} 😂 Quer fazer uma? Manda foto com /s', 'Kkkk essa foi boa, {nome}', 'Figurinha de qualidade, {nome} 👌'],
+    foto: ['Que foto é essa, {nome}? 👀 Se quiser virar figurinha, responde ela com /s', 'Bonita foto, {nome} 📸', 'Recebi, {nome}! Responde com /s que eu transformo em figurinha'],
+    video: ['Assisti, {nome} 🍿 Quer em figurinha? Responde com /s', 'Que vídeo, {nome} 😂', 'Vídeo recebido, {nome} 🎬'],
+    audio: ['Não consigo escutar áudio, {nome} 😅 Escreve aí', '{nome}, sou robô, não tenho ouvido 🤖🙉 Manda por texto', 'Áudio pra mim, {nome}? Digita que é mais rápido 😅'],
+    doc: ['Recebi o arquivo, {nome} 📄 Mas não leio documento, tá?', 'Documento? Eu só entendo comando, {nome} 😅 /menu'],
+    local: ['Vou aí agora, {nome} 🏃‍♂️💨 (mentira, sou robô)', 'Anotei o endereço, {nome} 📍😏'],
+    contato: ['Quem é esse, {nome}? 👀', 'Contato recebido, {nome} 📇'],
+    enquete: ['Votei, {nome} 🗳️ (só que não)', 'Enquete pra mim, {nome}? Eu voto na opção mais zoada 😂'],
+  },
+  rage: {
+    figurinha: ['Figurinha feia igual você, {nome}.', 'Isso aí é figurinha ou tua foto do RG, {nome}?', 'Manda figurinha não, {nome}, manda sumir.', 'Que figurinha ridícula, {nome}. Combina contigo.'],
+    foto: ['Apaga isso, {nome}, pelo amor.', 'Foto horrível, {nome}. Nem filtro salva.', 'Meu olho queimou, {nome}. Obrigado por nada.'],
+    video: ['Não vou assistir essa porcaria, {nome}.', 'Vídeo chato igual você, {nome}.', 'Perdi 10 segundos da minha vida, {nome}.'],
+    audio: ['Não vou ouvir áudio teu nem a pau, {nome}.', 'Escreve, {nome}, preguiçoso do caralho.', 'Áudio? Tá achando que eu sou teu psicólogo, {nome}?'],
+    doc: ['Não vou abrir isso, {nome}. Deve ter vírus igual tua cabeça.', 'Arquivo inútil igual quem mandou, {nome}.'],
+    local: ['Vou passar longe desse lugar, {nome}.', 'Mandou a localização pra eu fugir, né {nome}?'],
+    contato: ['Coitado desse contato, conhece você, {nome}.', 'Não vou salvar isso, {nome}.'],
+    enquete: ['Voto em você sair do grupo, {nome}.', 'Enquete inútil, {nome}. Próxima.'],
+  },
+  cute: {
+    figurinha: ['Aiii que figurinha fofa, {nome}! 🥰', 'Amei a figurinha, {nome}! 💖', 'Você tem as melhores figurinhas, {nome} ✨'],
+    foto: ['Que foto linda, {nome}! 📸💖', 'Ownn, adorei, {nome}! 🥰', 'Tá maravilhosa essa foto, {nome} ✨'],
+    video: ['Que vídeo lindo, {nome}! 🎬💕', 'Assisti com todo carinho, {nome} 🥰'],
+    audio: ['Queria muito te ouvir, {nome}, mas não consigo 🥺 Escreve pra mim? 💖', 'Sua voz deve ser linda, {nome}, mas eu só leio texto 🥹'],
+    doc: ['Recebi com carinho, {nome} 📄💕'],
+    local: ['Que lugar lindo, {nome}! 📍🌸', 'Se cuida aí, {nome}! 💖'],
+    contato: ['Amigo seu é amigo meu, {nome} 🤗'],
+    enquete: ['Voto em você, {nome}! Sempre 💖'],
+  },
+}
+export function respostaMidia(type, modo, nome) {
+  const tipo = TIPO_MIDIA[type]
+  const l = tipo && (MIDIA[modo] || MIDIA.normal)[tipo]
+  if (!l) return null
+  return l[Math.floor(Math.random() * l.length)].replaceAll('{nome}', (nome || (modo === 'rage' ? 'otário' : 'parça')).split(' ')[0])
+}
