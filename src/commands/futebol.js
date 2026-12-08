@@ -168,7 +168,7 @@ export default [
     },
   },
   {
-    name: 'time', aliases: ['agenda', 'proximojogo'], cat: 'futebol', lento: true, uso: 'time nome', desc: 'últimos resultados e próximos jogos de um time',
+    name: 'time', aliases: ['proximojogo', 'agendatime'], cat: 'futebol', lento: true, uso: 'time nome', desc: 'últimos resultados e próximos jogos de um time',
     run: async (ctx) => {
       if (!ctx.text) return ctx.reply('Use: /time Corinthians')
       const achado = await acharTime(ctx.text)

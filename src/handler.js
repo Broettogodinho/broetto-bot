@@ -7,7 +7,7 @@ import { guard, onDeleteOrEdit } from './guards.js'
 import { games } from './games.js'
 import { electedBot } from './sessions.js'
 import { pick, norm, num, tag, bare, sameUser, findParticipant, dur, isPn } from './lib/utils.js'
-import { ROAST, RAGE, respostaRage } from './lib/content.js'
+import { ROAST, RAGE, respostaRage, respostaCute, CUTE_PREFIXO } from './lib/content.js'
 import { imageToWebp, videoToWebp, addExif } from './lib/media.js'
 import { logger } from './bot.js'
 import { donoJid, registrarRepasse } from './commands/dono.js'
@@ -67,6 +67,7 @@ export async function handleMessage(bot, m) {
     reply: async (c, extra = {}) => {
       if (typeof c === 'string') {
         if (g?.rage && ctx.emComando && Math.random() < 0.6) c = `_${pick(RAGE).replaceAll('{nome}', (ctx.nome || 'otário').split(' ')[0])}_\n\n${c}`
+        else if (g?.cute && ctx.emComando && Math.random() < 0.5) c = `_${pick(CUTE_PREFIXO)}_\n\n${c}`
         c = { text: c }
       }
       return bot.sock.sendMessage(jid, { ...c, ...extra }, { quoted: m })
@@ -176,16 +177,17 @@ async function extras(ctx) {
   const { g, body, type } = ctx
   // modo rage "como gente": responde quem marca o bot ou responde uma mensagem dele
   // (e, se configurado, uma % das outras mensagens)
-  if (g.rage && !ctx.m.key.fromMe && !games.has(ctx.jid)) {
+  const modo = g.rage ? 'rage' : g.cute ? 'cute' : null
+  if (modo && !ctx.m.key.fromMe && !games.has(ctx.jid)) {
     const falouComigo = ctx.mentions.some((x) => ctx.bot.ids().some((i) => sameUser(i, x))) || !!ctx.quoted?.key?.fromMe
-    const extra = (g.rageExtra ?? 0) / 100
+    const extra = ((modo === 'rage' ? g.rageExtra : g.cuteExtra) ?? 0) / 100
     const agora = Date.now()
     const k = ctx.jid + ctx.sender
     if ((falouComigo || Math.random() < extra) && agora - (rageUltimo.get(k) || 0) > 2500) {
       rageUltimo.set(k, agora)
       await ctx.bot.sock.sendPresenceUpdate?.('composing', ctx.jid).catch?.(() => {})
       await new Promise((r) => setTimeout(r, 800 + Math.random() * 1500))
-      await ctx.reply(respostaRage(ctx.body, ctx.nome))
+      await ctx.reply(modo === 'rage' ? respostaRage(ctx.body, ctx.nome) : respostaCute(ctx.body, ctx.nome))
       return
     }
   }

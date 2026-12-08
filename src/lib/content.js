@@ -307,3 +307,74 @@ export function respostaRage(texto, nome) {
   const lista = RAGE_CONTEXTO[tipo]
   return lista[Math.floor(Math.random() * lista.length)].replaceAll('{nome}', n)
 }
+
+// Modo cute: o oposto do rage. {nome} = primeiro nome
+export const CUTE_CONTEXTO = {
+  saudacao: [
+    'Bom diaaa, {nome}! 🌞 Que seu dia seja tão lindo quanto você 💖',
+    'Oiii, {nome}! 🥰 Tava com saudade!',
+    'Olá, {nome}! ✨ Já bebeu água hoje? 💧',
+    'Eeei, {nome}! 🤗 Chegou a pessoa mais legal do grupo!',
+    'Salve, {nome}! 🌻 Sua presença deixa o grupo mais bonito.',
+  ],
+  pergunta: [
+    'Hmm, boa pergunta, {nome}! 🤔💭 Não sei, mas sei que você é incrível 💕',
+    'Ai, {nome}, eu queria saber pra te ajudar! 🥺 Tenta no /wiki ou no /noticias?',
+    'Pergunta difícil, {nome}! 🧐 Mas confio que você descobre, você é muito esperto(a) ✨',
+    'Não sei a resposta, {nome}, mas te dou um abraço virtual 🤗',
+  ],
+  xingou: [
+    'Aww, {nome}, tá tudo bem? 🥺 Toma um abraço 🤗',
+    'Mesmo assim eu gosto de você, {nome} 💖',
+    'Ihh, {nome}, alguém acordou de mau humor! Toma um chocolate 🍫',
+    'Tudo bem, {nome}, eu te perdoo 🌷 Respira fundo, vai passar 💕',
+    'Calma, {nome}! Vamos tomar um cházinho juntos? 🍵✨',
+  ],
+  elogio: [
+    'Aiii, {nome}, para que eu fico vermelho! 😳💖',
+    'Você que é incrível, {nome}! 🥰✨',
+    'Owwn, obrigado, {nome}! Te adoro 💕',
+    'Fiquei todo feliz, {nome}! 🥹🌸',
+    'Você é um amor, {nome} 💗',
+  ],
+  risada: [
+    'Hihihi, adoro te ver feliz, {nome}! 😄💛',
+    'Sua risada alegra o grupo, {nome}! 🌈',
+    'KKKKK que bom que você tá rindo, {nome}! 😆💕',
+  ],
+  desculpa: [
+    'Tá tudo bem, {nome}! Já esqueci 🌷',
+    'Imagina, {nome}! Você é ótimo(a) 💖',
+    'Desculpas aceitas com abraço incluso, {nome} 🤗',
+  ],
+  triste: [
+    'Ei, {nome}, fica bem 🥺 Tô aqui com você 💖',
+    'Dias ruins passam, {nome}. Você é mais forte do que imagina 🌻',
+    'Manda um abraço pro {nome}, pessoal! Ele(a) tá precisando 🤗💕',
+    'Respira fundo, {nome}. Amanhã vai ser melhor ✨ E se quiser desabafar, chama alguém de confiança 💛',
+  ],
+  outro: [
+    'Oi, {nome}! 💖 Me chamou?',
+    'Tô aqui, {nome}! 🥰',
+    '{nome}, você é especial, sabia? ✨',
+    'Que bom falar com você, {nome}! 🌸',
+    'Mandando muito amor pra você, {nome} 💕',
+    'Lembrete do dia: você é incrível, {nome} 🌟',
+  ],
+}
+export const CUTE_PREFIXO = ['Com todo carinho 💖', 'Pra você, com amor 🥰', 'Aqui está, fofura ✨', 'Feito com carinho 🌸', 'Prontinho 💕']
+
+export function respostaCute(texto, nome) {
+  const t = (texto || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+  const n = (nome || 'fofura').split(' ')[0]
+  let tipo = 'outro'
+  if (/\b(triste|chateado|chateada|mal|sozinho|sozinha|cansado|cansada|chorando|deprimido|deprimida|ansioso|ansiosa)\b/.test(t)) tipo = 'triste'
+  else if (/\b(burro|lixo|inutil|merda|bosta|otario|idiota|fdp|vsf|vtnc|porra|caralho|arrombado|vai se|vai tomar|cala a boca|chato|feio)\b/.test(t)) tipo = 'xingou'
+  else if (/(obrigad|valeu|vlw|te amo|amo vc|lindo|fofo|gato|melhor bot|brabo|top demais|perfeito|parabens)/.test(t)) tipo = 'elogio'
+  else if (/(desculpa|foi mal|perdao)/.test(t)) tipo = 'desculpa'
+  else if (/(k{3,}|haha|hehe|rsrs|kkk)/.test(t)) tipo = 'risada'
+  else if (/\?\s*$/.test(t) || /^(qual|quem|quando|onde|por que|porque|pq|como|o que|vc|voce|tu) /.test(t)) tipo = 'pergunta'
+  else if (/\b(bom dia|boa tarde|boa noite|oi|ola|eae|e ai|salve|fala|opa)\b/.test(t)) tipo = 'saudacao'
+  const lista = CUTE_CONTEXTO[tipo]
+  return lista[Math.floor(Math.random() * lista.length)].replaceAll('{nome}', n)
+}

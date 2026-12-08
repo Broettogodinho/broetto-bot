@@ -29,7 +29,7 @@ const fill = (o, d) => {
 }
 
 const defGrupo = () => ({
-  ativado: false, loveadm: false, lovebot: false, antibot: false, bot: true, soadm: false, brincadeiras: true, tempocmd: 0, rage: false, rageExtra: 0,
+  ativado: false, loveadm: false, lovebot: false, antibot: false, bot: true, soadm: false, brincadeiras: true, tempocmd: 0, rage: false, rageExtra: 0, cute: false, cuteExtra: 0,
   antilink: 'off', permlink: [], antifake: false, permddi: ['55'],
   antipalavra: false, palavras: [], antiflood: false, anti: {}, captcha: false,
   listanegra: [], listabranca: [], bloqcmd: [], mutados: [],

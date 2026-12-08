@@ -314,7 +314,7 @@ const cmds = [
         `${s(g.bot)} bot ligado`, `${s(g.antilink !== 'off')} anti-link (${g.antilink})`, `${s(g.antifake)} anti-fake`, `${s(g.antipalavra)} anti-palavrão`,
         `${s(g.antiflood)} anti-flood`, `${s(g.antibot)} anti-bot`, `${s(g.loveadm)} love ADM`, `${s(g.lovebot)} love bot`, `${s(g.captcha)} captcha`, `${s(g.bemvindo.on)} boas-vindas`, `${s(g.saida.on)} aviso de saída`,
         `${s(g.autosticker)} autosticker`, `${s(g.antiapagar)} anti-apagar`, `${s(g.antieditar)} anti-editar`, `${s(g.soadm)} só admins`,
-        `${s(g.brincadeiras)} brincadeiras`, `${s(g.rage)} modo rage${g.rage && g.rageExtra ? ` (+${g.rageExtra}%)` : ''}`, `🚫 anti: ${antis.join(', ') || 'nada'}`,
+        `${s(g.brincadeiras)} brincadeiras`, `${s(g.rage)} modo rage${g.rage && g.rageExtra ? ` (+${g.rageExtra}%)` : ''}`, `${s(g.cute)} modo cute${g.cute && g.cuteExtra ? ` (+${g.cuteExtra}%)` : ''}`, `🚫 anti: ${antis.join(', ') || 'nada'}`,
         `⚠️ adv máx: ${g.maxadv} · ⏱️ intervalo: ${g.tempocmd}s · 🔇 mutados: ${g.mutados.length}`,
         `⏰ abre: ${g.abrirgp || '-'} · fecha: ${g.fechargp || '-'} · 📅 agendas: ${g.agendas.length} · ⚽ agenda do dia: ${g.agendaDiaria || 'off'}`,
       ].join('\n'))
@@ -334,6 +334,7 @@ const cmds = [
       const v = norm(ctx.args[0])
       if (!['on', 'off'].includes(v)) return ctx.reply(`Use: */rage on* → xinga quem marcar ou responder o bot\n*/rage on 20* → e ainda se mete em 20% das outras mensagens\n*/rage off* → desliga\n\nAgora: ${ctx.g.rage ? `on${ctx.g.rageExtra ? ` (+${ctx.g.rageExtra}%)` : ''}` : 'off'}`)
       ctx.g.rage = v === 'on'
+      if (v === 'on') ctx.g.cute = false
       if (v === 'on') { const c = parseInt(ctx.args[1]); ctx.g.rageExtra = c >= 1 && c <= 100 ? c : 0 }
       save()
       if (v === 'off') return ctx.reply('😇 Modo rage desligado. Voltei a ser educado.')
@@ -343,6 +344,18 @@ const cmds = [
   A({ name: 'loveadm', uso: 'loveadm on|off', desc: 'apaga e dá advertência em quem xingar um admin', run: (ctx) => onoff((ctx.cmd = 'loveadm', ctx), 'loveadm', '🛡️💖 Love ADM', { extra: 'Quem xingar admin leva advertência e tem a mensagem apagada.' }) }),
   A({ name: 'lovebot', uso: 'lovebot on|off', desc: 'apaga e dá advertência em quem xingar o bot', run: (ctx) => onoff((ctx.cmd = 'lovebot', ctx), 'lovebot', '🤖💖 Love Bot', { extra: 'Quem xingar o bot leva advertência e tem a mensagem apagada.' }) }),
   A({ name: 'antibot', uso: 'antibot on|off', desc: 'remove do grupo qualquer outro bot que aparecer', run: (ctx) => onoff((ctx.cmd = 'antibot', ctx), 'antibot', '🤖🚫 Anti-bot', { extra: `Detecto bot por: mensagens com botões/lista, biblioteca de bot ou responder comandos dos outros na hora.${ctx.isBotAdmin ? '' : '\n⚠️ Preciso ser admin pra remover.'}` }) }),
+  A({
+    name: 'cute', aliases: ['modofofo', 'modocute'], uso: 'cute on|off [chance%]', desc: 'modo fofo: o bot age como gente e responde com carinho quem marcar ou responder ele',
+    run: (ctx) => {
+      const v = norm(ctx.args[0])
+      if (!['on', 'off'].includes(v)) return ctx.reply(`Use: */cute on* → respondo com carinho quem me marcar ou responder 💖\n*/cute on 20* → e ainda mando amor em 20% das outras mensagens\n*/cute off* → desliga\n\nAgora: ${ctx.g.cute ? `on${ctx.g.cuteExtra ? ` (+${ctx.g.cuteExtra}%)` : ''}` : 'off'}`)
+      ctx.g.cute = v === 'on'
+      if (v === 'on') { ctx.g.rage = false; const c = parseInt(ctx.args[1]); ctx.g.cuteExtra = c >= 1 && c <= 100 ? c : 0 }
+      save()
+      if (v === 'off') return ctx.reply('Modo cute desligado 🥲 Vou sentir saudade!')
+      return ctx.reply(`🥰💖 *MODO CUTE LIGADO* 💖🥰\nMe marca ou responde minha mensagem que eu te dou carinho ✨${ctx.g.cuteExtra ? `\nE vou espalhar amor em ${ctx.g.cuteExtra}% das conversas 🌸` : ''}`)
+    },
+  }),
   { name: 'ativarbot', cat: 'admin', grupo: true, escondido: true, desc: 'ativa o bot no grupo (marcando o bot)', run: (ctx) => ctx.reply('✅ Já estou ativo neste grupo. Mande */menu*.') },
 ]
 
