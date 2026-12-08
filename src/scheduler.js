@@ -3,9 +3,13 @@ import { data, save } from './db.js'
 import { sessions } from './sessions.js'
 import { agora, tag } from './lib/utils.js'
 import { textoAgenda } from './commands/futebol.js'
+import { checarYouTube } from './commands/youtube.js'
 
 export function startScheduler() {
   setInterval(() => tick().catch((e) => console.error('agendador:', e.message)), 20e3)
+  // vídeos novos no YouTube (TNT Sports / De Sola): a cada 5 min
+  setTimeout(() => checarYouTube().catch(() => {}), 60e3)
+  setInterval(() => checarYouTube().catch((e) => console.error('youtube:', e.message)), 5 * 60e3)
 }
 
 async function tick() {
