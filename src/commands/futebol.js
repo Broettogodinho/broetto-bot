@@ -40,6 +40,14 @@ async function jogosDaLiga(liga, dia) {
   return (r?.events || []).map((e) => ({ ...resumoJogo(e), liga: nome }))
 }
 
+// placar pode vir como texto ("2") ou objeto ({ value: 2, displayValue: "2" }) dependendo do endpoint
+const placarTxt = (x) => (x && typeof x === 'object' ? x.displayValue ?? (x.value != null ? String(Math.round(x.value)) : '') : x ?? '')
+const nomeCampeonato = (e) => {
+  const slug = e.league?.slug || e.season?.slug || ''
+  const achada = Object.values(LIGAS).find(([id]) => id === slug)
+  return achada ? achada[1] : (e.league?.name || e.season?.displayName || e.season?.name || '').replace(/^\d{4}(-\d{2,4})?\s*/, '').trim()
+}
+
 function resumoJogo(e) {
   const c = e.competitions?.[0] || {}
   const casa = c.competitors?.find((x) => x.homeAway === 'home') || c.competitors?.[0]
@@ -48,7 +56,8 @@ function resumoJogo(e) {
   return {
     casa: casa?.team?.shortDisplayName || casa?.team?.displayName || '?',
     fora: fora?.team?.shortDisplayName || fora?.team?.displayName || '?',
-    gc: casa?.score ?? '', gf: fora?.score ?? '',
+    gc: placarTxt(casa?.score), gf: placarTxt(fora?.score),
+    ts: Date.parse(e.date) || 0, id: e.id, campeonato: nomeCampeonato(e),
     estado: st.state, // pre | in | post
     detalhe: st.shortDetail || st.detail || '',
     hora: horaBR(e.date), data: agora(new Date(e.date).getTime()).data,
@@ -257,20 +266,36 @@ export default [
       if (!achado) return ctx.reply(`❓ Não achei o time "${ctx.text}". Tente o nome como aparece na tabela (ex.: /time Palmeiras).`)
       const { time, liga } = achado
       const [id] = LIGAS[liga]
-      const [passados, futuros] = await Promise.all([
-        fetchJson(`${API}/${id}/teams/${time.id}/schedule?lang=pt&region=br`).catch(() => null),
-        fetchJson(`${API}/${id}/teams/${time.id}/schedule?fixture=true&lang=pt&region=br`).catch(() => null),
-      ])
-      const ult = (passados?.events || []).map(resumoJogo).filter((j) => j.estado === 'post').slice(-5)
-      const prox = (futuros?.events || []).map(resumoJogo).filter((j) => j.estado !== 'post').slice(0, 5)
-      const vivo = [...(passados?.events || []), ...(futuros?.events || [])].map(resumoJogo).find((j) => j.estado === 'in')
-      const fmtProx = (j) => `📅 ${j.data} ${j.hora} — ${j.casa} x ${j.fora}`
-      const fmtUlt = (j) => `${j.data}  ${j.casa} *${j.gc} x ${j.gf}* ${j.fora}`
+      // agenda do time em todas as competições + na liga dele (a ESPN às vezes só traz um pedaço em cada)
+      const urls = [
+        `${API}/all/teams/${time.id}/schedule?lang=pt&region=br`,
+        `${API}/all/teams/${time.id}/schedule?fixture=true&lang=pt&region=br`,
+        `${API}/${id}/teams/${time.id}/schedule?lang=pt&region=br`,
+        `${API}/${id}/teams/${time.id}/schedule?fixture=true&lang=pt&region=br`,
+      ]
+      const respostas = await Promise.all(urls.map((u) => fetchJson(u).catch(() => null)))
+      const vistos = new Set()
+      const jogos = respostas.flatMap((r) => r?.events || []).map(resumoJogo)
+        .filter((j) => j.ts && !vistos.has(j.id || j.ts + j.casa) && vistos.add(j.id || j.ts + j.casa))
+        .sort((a, b) => a.ts - b.ts)
+      const agoraTs = Date.now()
+      const vivo = jogos.find((j) => j.estado === 'in')
+      const ult = jogos.filter((j) => j.estado === 'post' && j.ts <= agoraTs).slice(-5).reverse()
+      const prox = jogos.filter((j) => j.estado === 'pre' && j.ts > agoraTs).slice(0, 5)
+      const anoAtual = agora().ano
+      const dataJ = (j) => { const a = agora(j.ts); return a.ano !== anoAtual ? `${a.data}/${String(a.ano).slice(2)}` : a.data }
+      const camp = (j) => (j.campeonato ? `\n      _${j.campeonato}_` : '')
+      const fmtProx = (j) => `📅 *${dataJ(j)}* ${j.hora} · ${j.casa} x ${j.fora}${camp(j)}`
+      const fmtUlt = (j) => {
+        const meu = mesmoTime(j.casa, time.displayName) ? [j.gc, j.gf] : [j.gf, j.gc]
+        const r = +meu[0] > +meu[1] ? '🟢' : +meu[0] < +meu[1] ? '🔴' : '⚪'
+        return `${r} ${dataJ(j)} · ${j.casa} *${j.gc} x ${j.gf}* ${j.fora}${camp(j)}`
+      }
       return ctx.reply([
         `⚽ *${time.displayName.toUpperCase()}*`,
         vivo ? `\n🔴 *AO VIVO:* ${vivo.casa} *${vivo.gc} x ${vivo.gf}* ${vivo.fora} _${vivo.detalhe}_` : '',
-        prox.length ? `\n*Próximos jogos*\n${prox.map(fmtProx).join('\n')}` : '\n_Sem próximos jogos na agenda._',
-        ult.length ? `\n*Últimos resultados*\n${ult.reverse().map(fmtUlt).join('\n')}` : '',
+        prox.length ? `\n*Próximos jogos*\n${prox.map(fmtProx).join('\n')}` : '\n_Sem próximos jogos marcados ainda._',
+        ult.length ? `\n*Últimos resultados*\n${ult.map(fmtUlt).join('\n')}\n_🟢 vitória · ⚪ empate · 🔴 derrota_` : '',
         '\n_horário de Brasília_',
       ].filter(Boolean).join('\n'))
     },
