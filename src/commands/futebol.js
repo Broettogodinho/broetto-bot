@@ -82,16 +82,30 @@ async function jogosDoDia(ligas, dia) {
 }
 
 // ---------- agenda de um time ----------
+const cacheTimes = new Map() // liga -> { ts, times }
+async function timesDaLiga(liga) {
+  const c = cacheTimes.get(liga)
+  if (c && Date.now() - c.ts < 12 * 3600e3) return c.times
+  const r = await fetchJson(`${API}/${LIGAS[liga][0]}/teams`).catch(() => null)
+  const times = r?.sports?.[0]?.leagues?.[0]?.teams?.map((t) => t.team) || []
+  if (times.length) cacheTimes.set(liga, { ts: Date.now(), times })
+  return times
+}
+/** procura o time em todas as competições e devolve o mais provável.
+ *  nome completo igual > apelido igual > contém. Empate: liga mais "principal" (ex.: Barcelona da Espanha antes do Barcelona SC). */
 export async function acharTime(nome) {
   const alvo = norm(nome)
-  for (const liga of ['brasileirao', 'serieb', 'libertadores', 'premier', 'laliga', 'italiano', 'bundesliga', 'frances', 'champions']) {
-    const r = await fetchJson(`${API}/${LIGAS[liga][0]}/teams`).catch(() => null)
-    const times = r?.sports?.[0]?.leagues?.[0]?.teams?.map((t) => t.team) || []
-    const t = times.find((x) => [x.displayName, x.shortDisplayName, x.name, x.nickname, x.abbreviation].filter(Boolean).map(norm).some((n) => n === alvo))
-      || times.find((x) => [x.displayName, x.shortDisplayName, x.name].filter(Boolean).map(norm).some((n) => n.includes(alvo) || alvo.includes(n)))
-    if (t) return { time: t, liga }
-  }
-  return null
+  const ordem = ['brasileirao', 'serieb', 'premier', 'laliga', 'italiano', 'bundesliga', 'frances', 'champions', 'libertadores', 'sulamericana', 'copadobrasil', 'mls']
+  const listas = await Promise.all(ordem.map(timesDaLiga))
+  let melhor = null
+  listas.forEach((times, i) => {
+    for (const t of times) {
+      const nomes = [t.displayName, t.shortDisplayName, t.name, t.nickname, t.abbreviation].filter(Boolean).map(norm)
+      const pts = norm(t.displayName) === alvo ? 3 : nomes.includes(alvo) ? 2 : nomes.slice(0, 3).some((n) => n.includes(alvo) || (n.length > 3 && alvo.includes(n))) ? 1 : 0
+      if (pts && (!melhor || pts > melhor.pts || (pts === melhor.pts && i < melhor.i))) melhor = { pts, i, time: t, liga: ordem[i] }
+    }
+  })
+  return melhor ? { time: melhor.time, liga: melhor.liga } : null
 }
 
 // ---------- agenda do dia ----------
