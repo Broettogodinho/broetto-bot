@@ -55,7 +55,18 @@ async function google(tema) {
   const t = norm(tema)
   let url = `${GNEWS}?${REGIAO}`
   if (TOPICOS[t]) url = `${GNEWS}/headlines/section/topic/${TOPICOS[t]}?${REGIAO}`
-  else if (t) url = `${GNEWS}/search?q=${encodeURIComponent(tema + ' when:2d')}&${REGIAO}`
+  else if (t) {
+    // frase com mais de uma palavra: procura a frase exata ("de sola"); se vier pouco, completa com a busca solta
+    const frase = tema.trim().split(/\s+/).length > 1
+    const q = (x) => `${GNEWS}/search?q=${encodeURIComponent(x + ' when:3d')}&${REGIAO}`
+    try {
+      const exata = frase ? lerRss((await fetchBuffer(q(`"${tema.trim()}"`))).toString('utf8')) : []
+      if (exata.length >= 5) return exata
+      const solta = lerRss((await fetchBuffer(q(tema))).toString('utf8'))
+      const vistos = new Set(exata.map((i) => i.titulo))
+      return [...exata, ...solta.filter((i) => !vistos.has(i.titulo))]
+    } catch { return [] }
+  }
   try { return lerRss((await fetchBuffer(url)).toString('utf8')) } catch { return [] }
 }
 
@@ -71,8 +82,8 @@ async function buscar(tema, categoria = 'geral') {
     const porFonte = [g.slice(0, 4), ...rss.map((r) => recentes(r).slice(0, 3))]
     return juntar(...porFonte)
   }
-  const termos = tema.split(/\s+/).filter((p) => p.length > 2 && !['futebol', 'brasileiro'].includes(norm(p)))
-  const filtrados = rss.flat().filter((i) => termos.length ? termos.every((p) => contem(i, p)) : true)
+  const semFut = tema.split(/\s+/).filter((p) => !['futebol', 'brasileiro'].includes(norm(p))).join(' ').trim()
+  const filtrados = rss.flat().filter((i) => (semFut ? contem(i, semFut) : true))
   return juntar(g, recentes(filtrados))
 }
 

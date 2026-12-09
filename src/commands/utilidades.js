@@ -156,16 +156,6 @@ const cmds = [
     },
   },
   {
-    name: 'wiki', aliases: ['wikipedia'], cat: 'utilidades', uso: 'wiki termo', desc: 'resumo da Wikipédia',
-    run: async (ctx) => {
-      if (!ctx.text) return ctx.reply('Use: /wiki Santos Dumont')
-      let r
-      try { r = await fetchJson(`https://pt.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(ctx.text.replace(/ /g, '_'))}`) } catch { return ctx.reply('Não achei esse termo na Wikipédia.') }
-      const txt = `📚 *${r.title}*\n\n${r.extract}\n\n🔗 ${r.content_urls?.desktop?.page || ''}`
-      return r.thumbnail?.source ? ctx.reply({ image: { url: r.thumbnail.source }, caption: txt }) : ctx.reply(txt)
-    },
-  },
-  {
     name: 'encurtar', cat: 'utilidades', uso: 'encurtar link', desc: 'encurta link',
     run: async (ctx) => {
       const l = ctx.args.find((a) => /^https?:\/\//.test(a))

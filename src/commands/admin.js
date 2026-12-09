@@ -413,7 +413,7 @@ const aprendizado = [
     },
   },
   {
-    name: 'girias', aliases: ['giria'], cat: 'admin', uso: 'girias', desc: 'gírias novas que o bot aprendeu como xingamento',
+    name: 'girias', aliases: ['giriasrage'], cat: 'admin', uso: 'girias', desc: 'gírias novas que o bot aprendeu como xingamento',
     run: (ctx) => {
       const G = listaGirias()
       const ok = G.ok.map((x) => x.p)
