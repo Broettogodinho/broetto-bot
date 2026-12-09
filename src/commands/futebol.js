@@ -6,24 +6,64 @@ export const API = 'https://site.api.espn.com/apis/site/v2/sports/soccer'
 const API_TABELA = 'https://site.api.espn.com/apis/v2/sports/soccer'
 
 export const LIGAS = {
+  // Brasil
   brasileirao: ['bra.1', 'Brasileirão Série A', ['serie a', 'seriea', 'br', 'brasileiro', 'brasil']],
   serieb: ['bra.2', 'Brasileirão Série B', ['serie b', 'b']],
+  seriec: ['bra.3', 'Brasileirão Série C', ['serie c', 'c']],
   copadobrasil: ['bra.copa_do_brazil', 'Copa do Brasil', ['copa do brasil', 'cdb']],
-  libertadores: ['conmebol.libertadores', 'Libertadores', ['liberta', 'lib']],
-  sulamericana: ['conmebol.sudamericana', 'Sul-Americana', ['sula', 'sudamericana']],
+  nordeste: ['bra.copa_do_nordeste', 'Copa do Nordeste', ['copa do nordeste', 'nordestao']],
   paulistao: ['bra.camp.paulista', 'Paulistão', ['paulista']],
   carioca: ['bra.camp.carioca', 'Carioca', ['cariocao']],
+  mineiro: ['bra.camp.mineiro', 'Campeonato Mineiro', ['campeonato mineiro']],
+  gaucho: ['bra.camp.gaucho', 'Gauchão', ['gauchao', 'campeonato gaucho']],
+  // América do Sul
+  libertadores: ['conmebol.libertadores', 'Libertadores', ['liberta', 'lib']],
+  sulamericana: ['conmebol.sudamericana', 'Sul-Americana', ['sula', 'sudamericana']],
+  recopa: ['conmebol.recopa', 'Recopa Sul-Americana', ['recopa sul americana', 'recopa sulamericana']],
+  copaamerica: ['conmebol.america', 'Copa América', ['copa america']],
+  eliminatorias: ['fifa.worldq.conmebol', 'Eliminatórias Sul-Americanas', ['eliminatoria', 'eliminatorias da copa']],
+  argentino: ['arg.1', 'Campeonato Argentino', ['argentina', 'liga argentina']],
+  copaargentina: ['arg.copa', 'Copa Argentina', ['copa argentina']],
+  colombiano: ['col.1', 'Campeonato Colombiano', ['colombia']],
+  chileno: ['chi.1', 'Campeonato Chileno', ['chile']],
+  uruguaio: ['uru.1', 'Campeonato Uruguaio', ['uruguai']],
+  // Mundo / FIFA
+  intercontinental: ['fifa.intercontinental_cup', 'Copa Intercontinental', ['copa intercontinental', 'intercontinental fifa', 'mundial fifa']],
+  mundial: ['fifa.cwc', 'Mundial de Clubes', ['mundialdeclubes', 'mundial de clubes', 'cwc']],
+  copadomundo: ['fifa.world', 'Copa do Mundo', ['copa', 'mundo', 'copa do mundo']],
+  amistosos: ['fifa.friendly', 'Amistosos de Seleções', ['amistoso', 'amistosos', 'selecoes']],
+  // Europa
   champions: ['uefa.champions', 'Champions League', ['ucl', 'liga dos campeoes']],
+  europaleague: ['uefa.europa', 'Europa League', ['europa league', 'liga europa', 'uel']],
+  conference: ['uefa.europa.conf', 'Conference League', ['conference league', 'uecl']],
+  nations: ['uefa.nations', 'Liga das Nações', ['nations league', 'liga das nacoes']],
+  supercopauefa: ['uefa.super_cup', 'Supercopa da UEFA', ['supercopa europeia', 'supercopa uefa']],
   premier: ['eng.1', 'Premier League', ['inglaterra', 'ingles', 'epl']],
+  championship: ['eng.2', 'Championship (Inglaterra)', ['ingles 2', 'segunda inglesa']],
+  facup: ['eng.fa', 'FA Cup', ['fa cup', 'copa da inglaterra']],
+  copadaliga: ['eng.league_cup', 'Copa da Liga Inglesa', ['carabao', 'carabao cup', 'league cup']],
   laliga: ['esp.1', 'La Liga', ['espanha', 'espanhol']],
+  copadorei: ['esp.copa_del_rey', 'Copa do Rei', ['copa del rey', 'copa do rei']],
   italiano: ['ita.1', 'Serie A Italiana', ['italia', 'calcio']],
+  copaitalia: ['ita.coppa_italia', 'Copa da Itália', ['coppa italia', 'copa da italia']],
   bundesliga: ['ger.1', 'Bundesliga', ['alemanha', 'alemao']],
+  copaalemanha: ['ger.dfb_pokal', 'Copa da Alemanha', ['dfb', 'dfb pokal', 'copa da alemanha']],
   frances: ['fra.1', 'Ligue 1', ['franca', 'ligue1']],
+  copafranca: ['fra.coupe_de_france', 'Copa da França', ['coupe de france', 'copa da franca']],
+  portugues: ['por.1', 'Liga Portugal', ['portugal', 'liga portugal']],
+  holandes: ['ned.1', 'Eredivisie', ['holanda', 'eredivisie']],
+  belga: ['bel.1', 'Campeonato Belga', ['belgica']],
+  escoces: ['sco.1', 'Campeonato Escocês', ['escocia']],
+  turco: ['tur.1', 'Campeonato Turco', ['turquia']],
+  // Outros
+  saudita: ['ksa.1', 'Liga Saudita', ['arabia', 'arabia saudita', 'saudi']],
+  mexicano: ['mex.1', 'Liga MX', ['mexico', 'liga mx']],
   mls: ['usa.1', 'MLS', ['eua']],
-  mundial: ['fifa.cwc', 'Mundial de Clubes', ['mundialdeclubes']],
-  copadomundo: ['fifa.world', 'Copa do Mundo', ['copa', 'mundo']],
+  concachampions: ['concacaf.champions', 'Concacaf Champions Cup', ['concacaf']],
+  japones: ['jpn.1', 'J-League', ['japao', 'j league']],
 }
-const PRINCIPAIS = ['brasileirao', 'serieb', 'copadobrasil', 'libertadores', 'sulamericana', 'champions', 'premier', 'laliga']
+const GRUPOS_LIGAS = [['🇧🇷 Brasil', 'brasileirao'], ['🌎 América do Sul', 'libertadores'], ['🌍 Mundo / FIFA', 'intercontinental'], ['⭐ Europa', 'champions'], ['🌐 Outros', 'saudita']]
+const PRINCIPAIS = ['brasileirao', 'serieb', 'copadobrasil', 'paulistao', 'carioca', 'libertadores', 'sulamericana', 'recopa', 'eliminatorias', 'copaamerica', 'intercontinental', 'mundial', 'copadomundo', 'amistosos', 'champions', 'europaleague', 'conference', 'premier', 'laliga', 'italiano', 'bundesliga', 'frances', 'portugues', 'argentino']
 
 export function acharLiga(txt) {
   const t = norm(txt).replace(/\s+/g, ' ')
@@ -95,7 +135,7 @@ async function timesDaLiga(liga) {
  *  nome completo igual > apelido igual > contém. Empate: liga mais "principal" (ex.: Barcelona da Espanha antes do Barcelona SC). */
 export async function acharTime(nome) {
   const alvo = norm(nome)
-  const ordem = ['brasileirao', 'serieb', 'premier', 'laliga', 'italiano', 'bundesliga', 'frances', 'champions', 'libertadores', 'sulamericana', 'copadobrasil', 'mls']
+  const ordem = ['brasileirao', 'serieb', 'premier', 'laliga', 'italiano', 'bundesliga', 'frances', 'champions', 'portugues', 'holandes', 'libertadores', 'sulamericana', 'copadobrasil', 'seriec', 'argentino', 'mexicano', 'saudita', 'turco', 'mls', 'intercontinental']
   const listas = await Promise.all(ordem.map(timesDaLiga))
   let melhor = null
   listas.forEach((times, i) => {
@@ -110,8 +150,8 @@ export async function acharTime(nome) {
 
 // ---------- agenda do dia ----------
 const SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado']
-const EMOJI_LIGA = { brasileirao: '🇧🇷', serieb: '🇧🇷', copadobrasil: '🏆', libertadores: '🌎', sulamericana: '🌎', paulistao: '🇧🇷', carioca: '🇧🇷', champions: '⭐', premier: '🏴', laliga: '🇪🇸', italiano: '🇮🇹', bundesliga: '🇩🇪', frances: '🇫🇷', mls: '🇺🇸', mundial: '🌍', copadomundo: '🌍' }
-const LIGAS_AGENDA = ['brasileirao', 'copadobrasil', 'libertadores', 'sulamericana', 'serieb', 'paulistao', 'carioca', 'champions', 'premier', 'laliga', 'italiano', 'bundesliga', 'frances', 'mundial', 'copadomundo']
+const EMOJI_LIGA = { brasileirao: '🇧🇷', serieb: '🇧🇷', copadobrasil: '🏆', libertadores: '🌎', sulamericana: '🌎', paulistao: '🇧🇷', carioca: '🇧🇷', champions: '⭐', premier: '🏴', laliga: '🇪🇸', italiano: '🇮🇹', bundesliga: '🇩🇪', frances: '🇫🇷', mls: '🇺🇸', mundial: '🌍', copadomundo: '🌍' , intercontinental: '🌍', amistosos: '🌍', eliminatorias: '🌎', recopa: '🌎', copaamerica: '🌎', seriec: '🇧🇷', nordeste: '🇧🇷', mineiro: '🇧🇷', gaucho: '🇧🇷', europaleague: '🟠', conference: '🟢', nations: '🇪🇺', portugues: '🇵🇹', holandes: '🇳🇱', argentino: '🇦🇷', mexicano: '🇲🇽', saudita: '🇸🇦'}
+const LIGAS_AGENDA = PRINCIPAIS
 
 /** texto da agenda do dia (dias: 0 hoje, 1 amanhã). Devolve null se não houver jogos. */
 async function agendaEspn(dias = 0) {
@@ -417,8 +457,15 @@ export default [
     },
   },
   {
-    name: 'ligas', aliases: ['campeonatos'], cat: 'futebol', desc: 'ligas disponíveis para /jogos e /tabela',
-    run: (ctx) => ctx.reply(`🏆 *LIGAS*\n\n${Object.entries(LIGAS).map(([k, [, n]]) => `• *${k}* — ${n}`).join('\n')}\n\nEx.: */jogos libertadores*, */tabela premier*, */jogos amanha*`),
+    name: 'ligas', aliases: ['campeonatos'], cat: 'futebol', desc: 'competições disponíveis para /jogos, /tabela e /alerta',
+    run: (ctx) => {
+      const ks = Object.keys(LIGAS)
+      const blocos = GRUPOS_LIGAS.map(([titulo, ini], i) => {
+        const de = ks.indexOf(ini), ate = i + 1 < GRUPOS_LIGAS.length ? ks.indexOf(GRUPOS_LIGAS[i + 1][1]) : ks.length
+        return `*${titulo}*\n${ks.slice(de, ate).map((k) => `• ${k} — ${LIGAS[k][1]}`).join('\n')}`
+      })
+      return ctx.reply(`🏆 *COMPETIÇÕES* (${ks.length})\n\n${blocos.join('\n\n')}\n\nEx.: */jogos intercontinental* · */tabela premier* · */alerta libertadores*`)
+    },
   },
 ]
 

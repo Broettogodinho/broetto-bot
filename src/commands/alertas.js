@@ -26,7 +26,7 @@ async function cmdAlerta(ctx) {
     return ctx.reply(`🔔 *ALERTAS AO VIVO*\n\n${lista.length ? `Ligados neste grupo:\n${lista.map((a) => `• ${descr(a)}`).join('\n')}` : 'Nenhum alerta ligado.'}\n\n` +
       `*Como usar:*\n/alerta Corinthians — tudo dos jogos do time\n/alerta champions — tudo da competição\n/alerta Corinthians off — desliga um\n/alerta off — desliga todos\n\n` +
       `Avisos: 📋 escalação · 🟢 início · ⚽ gols · 🟥 expulsão · ⏸️ intervalo · ▶️ 2º tempo · 🏁 fim\n` +
-      `Competições: ${Object.values(LIGAS).map((l) => l[1]).join(', ')}`)
+      `Competições disponíveis: /ligas (${Object.keys(LIGAS).length})`)
   }
   if (off && !alvoTxt) {
     ctx.g.alertas = []
