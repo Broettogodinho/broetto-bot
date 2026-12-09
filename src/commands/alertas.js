@@ -65,7 +65,7 @@ let proximoScan = 0
 let jogos = new Map() // id do evento -> { liga, ts, casaId, foraId, nome }
 let rodando = false
 
-const estado = (id) => ((data.alertasEv ??= {})[id] ??= { vistos: [], fases: {} })
+const estado = (id, ts = Date.now()) => ((data.alertasEv ??= {})[id] ??= { vistos: [], fases: {}, ts })
 
 function inscritos(j) {
   const grupos = []
@@ -133,7 +133,7 @@ async function acompanhar(j) {
   const camp = LIGAS[j.liga][1]
   const hora = agora(j.ts).hm
   const titulo = `${nomeT(p.casa)} x ${nomeT(p.fora)} (${camp}, ${hora})`
-  const E = estado(j.id)
+  const E = estado(j.id, j.ts)
   const novo = !E.iniciado
   E.iniciado = true
   const eventos = s.keyEvents || []
@@ -193,8 +193,7 @@ export async function checarAlertas() {
       for (const [id, e] of Object.entries(data.alertasEv || {})) if ((e.ts || 0) < lim) delete data.alertasEv[id]
     }
     for (const j of jogos.values()) {
-      const E = estado(j.id)
-      E.ts ??= j.ts
+      const E = estado(j.id, j.ts)
       if (E.fases.fim) continue
       if (Date.now() < j.ts - ANTES_MIN * 60e3) continue // ainda longe
       if (Date.now() > j.ts + 5 * 3600e3) continue // muito velho
