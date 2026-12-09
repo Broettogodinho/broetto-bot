@@ -2,7 +2,7 @@
 import config from '../../config.js'
 import { fetchJson, fetchBuffer, norm, agora } from '../lib/utils.js'
 
-const API = 'https://site.api.espn.com/apis/site/v2/sports/soccer'
+export const API = 'https://site.api.espn.com/apis/site/v2/sports/soccer'
 const API_TABELA = 'https://site.api.espn.com/apis/v2/sports/soccer'
 
 export const LIGAS = {
@@ -25,7 +25,7 @@ export const LIGAS = {
 }
 const PRINCIPAIS = ['brasileirao', 'serieb', 'copadobrasil', 'libertadores', 'sulamericana', 'champions', 'premier', 'laliga']
 
-function acharLiga(txt) {
+export function acharLiga(txt) {
   const t = norm(txt).replace(/\s+/g, ' ')
   if (!t) return null
   for (const [k, [, , apelidos]] of Object.entries(LIGAS)) if (k === t.replace(/\s/g, '') || apelidos.includes(t)) return k
@@ -82,7 +82,7 @@ async function jogosDoDia(ligas, dia) {
 }
 
 // ---------- agenda de um time ----------
-async function acharTime(nome) {
+export async function acharTime(nome) {
   const alvo = norm(nome)
   for (const liga of ['brasileirao', 'serieb', 'libertadores', 'premier', 'laliga', 'italiano', 'bundesliga', 'frances', 'champions']) {
     const r = await fetchJson(`${API}/${LIGAS[liga][0]}/teams`).catch(() => null)
