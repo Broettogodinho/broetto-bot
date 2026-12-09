@@ -253,8 +253,12 @@ function erroAmigavel(e, nome, ctx) {
   if (/item-not-found|404/i.test(msg)) return '🔎 Não encontrei isso no WhatsApp (mensagem ou pessoa pode ter saído/sumido).'
   if (/não está instalado/i.test(msg)) return `⚙️ O servidor está sem uma ferramenta pra esse comando (${msg}). Avise o dono do bot.`
   if (/rate-overlimit|429/i.test(msg)) return '🐢 O WhatsApp pediu pra eu ir com calma. Tenta de novo daqui a pouco.'
-  if (/timed? ?out|aborted|ETIMEDOUT|ECONNRESET/i.test(msg)) return '⌛ Demorou demais pra responder. Tenta de novo em instantes.'
+  if (/timed? ?out|demorou demais|aborted|ETIMEDOUT|ECONNRESET/i.test(msg)) return '⌛ Demorou demais pra responder. Tenta de novo em instantes.'
   if (/max-filesize|too large|File is larger/i.test(msg)) return '📦 Arquivo grande demais pra eu mandar.'
+  if (/longo demais|nada encontrado/i.test(msg)) return `⏱️ ${msg[0].toUpperCase() + msg.slice(1)}. Tenta outro nome ou um link mais curto.`
+  if (/confirm you.?re not a bot|Sign in to confirm/i.test(msg)) return '🤖 O YouTube pediu verificação e bloqueou o download agora. Tenta de novo daqui a pouco ou manda outro link.'
+  if (/No valid media URL|directPath|media key/i.test(msg)) return '🖼️ Essa mídia é antiga e o WhatsApp já apagou do servidor. Manda ela de novo e responde com o comando.'
+  if (/Video unavailable|live stream recording|is not available|has been removed|not available in your country|age.?restricted|inappropriate/i.test(msg)) return '🚫 Esse vídeo não está disponível (removido, bloqueado ou com restrição de idade).'
   if (/Unsupported URL|Unable to extract|Private|login required|Sign in/i.test(msg)) return '🔗 Não consegui baixar esse link (pode ser privado, removido ou o site bloqueou).'
   if (/HTTP 4\d\d|HTTP 5\d\d/.test(msg)) return '🌐 O site que eu uso pra isso não respondeu. Tenta de novo mais tarde.'
   if (/Input buffer|unsupported image|corrupt|Invalid data/i.test(msg)) return '🖼️ Não consegui ler essa mídia. Tenta mandar de novo (ou outro arquivo).'

@@ -45,7 +45,7 @@ export const tmp = (ext = '') =>
 export function rm(...files) {
   for (const f of files) try { fs.rmSync(f, { recursive: true, force: true }) } catch {}
 }
-export function run(cmd, args, { input, timeout = 180000 } = {}) {
+export function run(cmd, args, { input, timeout = 180000, okCodes = [0] } = {}) {
   return new Promise((resolve, reject) => {
     const p = spawn(cmd, args)
     const out = []
@@ -56,7 +56,10 @@ export function run(cmd, args, { input, timeout = 180000 } = {}) {
     p.on('error', (e) => { clearTimeout(t); reject(e.code === 'ENOENT' ? new Error(`${cmd} não está instalado no servidor`) : e) })
     p.on('close', (c) => {
       clearTimeout(t)
-      c === 0 ? resolve(Buffer.concat(out)) : reject(new Error(err.trim().split('\n').slice(-2).join(' ').slice(0, 300) || `${cmd} saiu com código ${c}`))
+      if (okCodes.includes(c)) return resolve(Buffer.concat(out))
+      const e = new Error(c === null ? `${cmd}: demorou demais (timed out)` : err.trim().split('\n').filter((l) => !/^WARNING/.test(l)).slice(-2).join(' ').slice(0, 300) || `${cmd} saiu com código ${c}`)
+      e.stderr = err
+      reject(e)
     })
     if (input) p.stdin.end(input)
   })

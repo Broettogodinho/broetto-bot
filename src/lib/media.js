@@ -266,13 +266,42 @@ export async function redondaVideo(buf) {
 }
 
 // ---------------- downloads (yt-dlp) ----------------
-const ytdlp = (args) => run('yt-dlp', ['--no-playlist', '--no-warnings', '--max-filesize', `${config.maxDownloadMB}M`, ...args], { timeout: 300000 })
+// --js-runtimes node: o YouTube exige resolver um desafio em JS; sem isso faltam formatos ("Requested format is not available")
+const YT_BASE = () => ['--no-playlist', '--no-warnings', '--no-progress', '--js-runtimes', 'node', '--remote-components', 'ejs:github',
+  '--retries', '3', '--fragment-retries', '3', '--extractor-retries', '2', '--socket-timeout', '20', '--max-filesize', `${config.maxDownloadMB}M`]
+// 101 = parou no --max-downloads (achou o que queria), não é erro
+const ytdlp = (args, timeout = 240000) => run('yt-dlp', [...YT_BASE(), ...args], { timeout, okCodes: [0, 101] })
 
 function arquivoUnico(dir) {
-  const f = fs.readdirSync(dir).filter((x) => !x.endsWith('.part'))
-  if (!f.length) throw new Error('não consegui baixar (link privado, removido ou muito grande)')
+  const f = fs.readdirSync(dir).filter((x) => !/\.(part|ytdl|temp|json)$/.test(x)).sort((a, b) => fs.statSync(path.join(dir, b)).size - fs.statSync(path.join(dir, a)).size)
+  if (!f.length) throw new Error('não consegui baixar (link privado, removido, muito grande ou longo demais)')
   const p = path.join(dir, f[0])
   return { buf: fs.readFileSync(p), ext: path.extname(p).slice(1).toLowerCase(), nome: f[0] }
+}
+
+// garante vídeo que toca no WhatsApp (H.264 + AAC em mp4); só recodifica se precisar
+async function videoCompativel({ buf, ext }) {
+  const i = tmp(ext || 'mp4'), o = tmp('mp4')
+  fs.writeFileSync(i, buf)
+  try {
+    const info = (await run('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type,codec_name', '-of', 'csv=p=0', i]).catch(() => Buffer.from(''))).toString()
+    const h264 = /h264,video|video,h264/.test(info.replace(/\s+/g, ','))
+    const aacOuSem = !/audio/.test(info) || /aac,audio|audio,aac/.test(info.replace(/\s+/g, ','))
+    if (ext === 'mp4' && h264 && aacOuSem) return { buf, ext: 'mp4' }
+    await run('ffmpeg', ['-y', '-i', i, '-map', '0:v:0', '-map', '0:a:0?', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '28', '-vf', 'scale=trunc(min(iw\\,1280)/2)*2:-2',
+      '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', o], { timeout: 240000 })
+    return { buf: fs.readFileSync(o), ext: 'mp4' }
+  } finally { rm(i, o) }
+}
+
+// post só de foto (Instagram/TikTok/X): pega a imagem de capa da página
+async function imagemDoPost(url) {
+  const r = await fetch(url, { headers: { 'User-Agent': 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)', 'Accept-Language': 'pt-BR' }, signal: AbortSignal.timeout(20000), redirect: 'follow' })
+  const html = await r.text()
+  const img = (html.match(/<meta[^>]+property=["']og:image(?::secure_url)?["'][^>]+content=["']([^"']+)/i) || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image/i) || [])[1]
+  if (!img) throw new Error('não consegui baixar (post privado ou removido)')
+  const buf = await fetchBuffer(img.replace(/&amp;/g, '&'))
+  return { buf, ext: 'jpg', nome: 'foto.jpg', foto: true }
 }
 
 /** baixa vídeo/foto de TikTok, Instagram, X, Kwai, Pinterest, YouTube... */
@@ -280,26 +309,46 @@ export async function baixarLink(url, { audio = false } = {}) {
   const dir = tmp()
   fs.mkdirSync(dir)
   try {
-    const fmt = audio ? ['-x', '--audio-format', 'mp3'] : ['-f', 'best[ext=mp4][height<=720]/best[height<=720]/best', '-S', 'ext:mp4']
-    await ytdlp([...fmt, '-o', path.join(dir, '%(id).40s.%(ext)s'), url])
-    return arquivoUnico(dir)
+    const fmt = audio
+      ? ['-f', 'ba[ext=m4a]/ba/b', '-x', '--audio-format', 'm4a']
+      : ['-f', 'bv*+ba/b', '-S', 'vcodec:h264,res:720,acodec:m4a,ext:mp4:m4a', '--merge-output-format', 'mp4']
+    try {
+      await ytdlp([...fmt, '-o', path.join(dir, '%(id).40s.%(ext)s'), url])
+    } catch (e) {
+      // post só com foto (ou carrossel de fotos): yt-dlp não baixa → pega a imagem do post
+      if (!audio && /no video|There is no video|Unsupported URL|No video formats|requested format/i.test(e.message)) return await imagemDoPost(url)
+      throw e
+    }
+    const r = arquivoUnico(dir)
+    if (audio || ['jpg', 'jpeg', 'png', 'webp', 'gif'].includes(r.ext)) return r
+    return { ...r, ...(await videoCompativel(r)) }
   } finally { rm(dir) }
 }
 
-/** YouTube: busca por nome ou link */
-export async function youtube(q, { audio = true } = {}) {
-  const alvo = /^https?:\/\//.test(q) ? q : `ytsearch1:${q}`
+/** YouTube: busca por nome ou link. Pula ao vivo e vídeos longos demais. */
+export async function youtube(q, { audio = true, maxMin } = {}) {
+  const link = /^https?:\/\//.test(q)
+  const limite = (maxMin ?? (audio ? 20 : 10)) * 60
   const dir = tmp()
   fs.mkdirSync(dir)
   try {
-    const fmt = audio ? ['-x', '--audio-format', 'mp3', '--audio-quality', '5'] : ['-f', 'best[ext=mp4][height<=480]/best[height<=480]/best']
-    const info = (await ytdlp([...fmt, '--print', 'after_move:%(title)s|%(duration_string)s|%(uploader)s', '-o', path.join(dir, '%(id)s.%(ext)s'), alvo])).toString().trim().split('|')
-    return { ...arquivoUnico(dir), titulo: info[0], duracao: info[1], canal: info[2] }
+    const fmt = audio
+      ? ['-f', 'ba[ext=m4a]/ba/b', '-x', '--audio-format', 'm4a']
+      : ['-f', 'bv*+ba/b', '-S', 'vcodec:h264,res:480,acodec:m4a,ext:mp4:m4a', '--merge-output-format', 'mp4']
+    // na busca: olha os 5 primeiros e baixa o 1º que não for live nem longo demais
+    const busca = link ? [q] : ['--max-downloads', '1', `ytsearch5:${q}`]
+    const saida = (await ytdlp([...fmt, '--match-filters', `!is_live & duration < ${limite}`, '--print', 'after_move:%(title)s|%(duration_string)s|%(uploader)s',
+      '-o', path.join(dir, '%(id)s.%(ext)s'), ...busca])).toString().trim().split('\n').filter(Boolean)
+    if (!saida.length) throw new Error(link ? `vídeo longo demais (máx. ${limite / 60} min) ou ao vivo` : 'nada encontrado com até ' + limite / 60 + ' min')
+    const [titulo, duracao, canal] = saida[0].split('|')
+    let r = arquivoUnico(dir)
+    if (!audio) r = { ...r, ...(await videoCompativel(r)) }
+    return { ...r, titulo, duracao, canal }
   } finally { rm(dir) }
 }
 
 export async function ytSearch(q, n = 5) {
-  const out = await run('yt-dlp', ['--flat-playlist', '--no-warnings', '--print', '%(title)s|%(duration_string)s|%(id)s', `ytsearch${n}:${q}`])
+  const out = await run('yt-dlp', ['--flat-playlist', '--no-warnings', '--print', '%(title)s|%(duration_string)s|%(id)s', `ytsearch${n}:${q}`], { timeout: 60000 })
   return out.toString().trim().split('\n').filter(Boolean).map((l) => { const [titulo, dur, id] = l.split('|'); return { titulo, dur, url: `https://youtu.be/${id}` } })
 }
 

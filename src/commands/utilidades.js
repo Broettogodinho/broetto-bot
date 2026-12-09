@@ -60,22 +60,26 @@ const cmds = [
       if (!link) return ctx.reply('Use: /baixar https://...')
       const { buf, ext } = await M.baixarLink(link)
       if (['jpg', 'jpeg', 'png', 'webp'].includes(ext)) return ctx.reply({ image: buf })
+      if (ext === 'gif') return ctx.reply({ video: buf, gifPlayback: true })
+      if (['m4a', 'mp3', 'opus', 'ogg'].includes(ext)) return ctx.reply({ audio: buf, mimetype: ext === 'mp3' ? 'audio/mpeg' : 'audio/mp4' })
       return ctx.reply({ video: buf, mimetype: 'video/mp4' })
     },
   },
   {
-    name: 'play', aliases: ['musica', 'p'], cat: 'utilidades', lento: true, uso: 'play nome ou link', desc: 'música do YouTube em áudio',
+    name: 'play', aliases: ['musica', 'p'], cat: 'utilidades', lento: true, uso: 'play nome ou link', desc: 'música do YouTube em áudio (até 20 min)',
     run: async (ctx) => {
       if (!ctx.text) return ctx.reply('Use: /play nome da música')
+      await ctx.react('🔎')
       const r = await M.youtube(ctx.text, { audio: true })
       await ctx.reply(`🎵 *${r.titulo}*\n👤 ${r.canal} · ⏱️ ${r.duracao}`)
-      return ctx.reply({ audio: r.buf, mimetype: 'audio/mpeg', fileName: `${r.titulo}.mp3` })
+      return ctx.reply({ audio: r.buf, mimetype: r.ext === 'mp3' ? 'audio/mpeg' : 'audio/mp4', fileName: `${r.titulo}.${r.ext}` })
     },
   },
   {
-    name: 'playvideo', aliases: ['video', 'pv'], cat: 'utilidades', lento: true, uso: 'playvideo nome ou link', desc: 'vídeo do YouTube',
+    name: 'playvideo', aliases: ['video', 'pv'], cat: 'utilidades', lento: true, uso: 'playvideo nome ou link', desc: 'vídeo do YouTube (até 10 min)',
     run: async (ctx) => {
       if (!ctx.text) return ctx.reply('Use: /playvideo nome do vídeo')
+      await ctx.react('🔎')
       const r = await M.youtube(ctx.text, { audio: false })
       return ctx.reply({ video: r.buf, mimetype: 'video/mp4', caption: `🎬 *${r.titulo}*\n👤 ${r.canal} · ⏱️ ${r.duracao}` })
     },

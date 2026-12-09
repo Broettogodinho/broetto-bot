@@ -52,6 +52,7 @@ function registrar(canal, lista) {
 
 // Chamado pelo agendador a cada ~5 min. Um download por canal, serve todos os grupos.
 let rodando = false
+const ultimoErro = {}
 export async function checarYouTube() {
   if (rodando) return
   rodando = true
@@ -60,7 +61,7 @@ export async function checarYouTube() {
       const grupos = Object.entries(data.groups || {}).filter(([, g]) => g.avisosYT?.[canal] && g.bot && g.ativado !== false)
       if (!grupos.length) continue
       let lista
-      try { lista = await videos(canal) } catch (e) { console.error('youtube', canal, e.message); continue }
+      try { lista = await videos(canal) } catch (e) { if (Date.now() - (ultimoErro[canal] || 0) > 3600e3) { ultimoErro[canal] = Date.now(); console.error('youtube', canal, e.message, '(próximo aviso em 1h)') } continue }
       if (!lista.length) continue
       const m = memoria(canal)
       if (!m.iniciado) { registrar(canal, lista); continue } // 1ª vez: só anota, não avisa vídeos antigos
