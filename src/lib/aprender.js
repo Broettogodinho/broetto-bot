@@ -38,6 +38,12 @@ const BLOQUEIO = [
 ]
 const RE_LINK = /(https?:\/\/|www\.|\.com\b|\.br\b|chat\.whatsapp)/i
 
+// link, número/e-mail ou conteúdo bloqueado (preconceito, ameaça, autoagressão, sexual, dados pessoais)
+export function textoProibido(texto) {
+  const n = ` ${norm(texto || '')} `
+  return RE_LINK.test(texto) || /\d{6,}|\S+@\S+\.\S+/.test(texto) || BLOQUEIO.some((r) => r.test(n))
+}
+
 export function podeAprender(texto) {
   if (!texto) return false
   const t = texto.trim()

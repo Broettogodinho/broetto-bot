@@ -10,10 +10,11 @@ import futebol from './futebol.js'
 import noticias from './noticias.js'
 import dono from './dono.js'
 import youtube from './youtube.js'
+import pesquisa from './pesquisa.js'
 import jogos from '../games.js'
 import { norm } from '../lib/utils.js'
 
-export const lista = [...figurinhas, ...brincadeiras, ...jogos, ...utilidades, ...admin, ...info, ...dono, ...acoes, ...futebol, ...noticias, ...youtube]
+export const lista = [...figurinhas, ...brincadeiras, ...jogos, ...utilidades, ...admin, ...info, ...dono, ...acoes, ...futebol, ...noticias, ...youtube, ...pesquisa]
 export const comandos = new Map()
 
 for (const c of lista) {
