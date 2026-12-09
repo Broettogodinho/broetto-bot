@@ -28,7 +28,7 @@ async function tick() {
 
   for (const [jid, g] of Object.entries(data.groups)) {
     const bot = sessions.get(g.ultimoBot)
-    if (!bot?.ready || !g.bot || g.ativado === false) continue
+    if (!bot?.ready || g.ativado === false) continue
     g._feito ??= {}
     const uma = (k, fn) => {
       const chave = a.chaveDia + ' ' + a.hm
@@ -37,6 +37,16 @@ async function tick() {
       save()
       fn().catch((e) => console.error('agendado', k, e.message))
     }
+    // horário do bot: liga e desliga sozinho todo dia (/horariobot)
+    if (g.ligarbot === a.hm && !g.bot) uma('ligarbot', async () => {
+      g.bot = true; save()
+      await bot.sock.sendMessage(jid, { text: `🤖☀️ *Bot ligado!* Bora que eu tô on.${g.desligarbot ? `\nFico até as ${g.desligarbot}.` : ''}\n/menu pra ver tudo` })
+    })
+    if (g.desligarbot === a.hm && g.bot) uma('desligarbot', async () => {
+      g.bot = false; save()
+      await bot.sock.sendMessage(jid, { text: `😴 *Bot desligado.*${g.ligarbot ? ` Volto às ${g.ligarbot}.` : ''}\nAté lá não respondo comandos. Admin pode me ligar antes com /bot on.` })
+    })
+    if (!g.bot) continue
     if (g.abrirgp === a.hm) uma('abrir', async () => { await bot.sock.groupSettingUpdate(jid, 'not_announcement'); await bot.sock.sendMessage(jid, { text: '🔓 Grupo aberto! Bom dia 🌞' }) })
     if (g.fechargp === a.hm) uma('fechar', async () => { await bot.sock.groupSettingUpdate(jid, 'announcement'); await bot.sock.sendMessage(jid, { text: '🔒 Grupo fechado. Até amanhã 🌙' }) })
     if (g.agendaDiaria === a.hm) uma('agendaFut', async () => {

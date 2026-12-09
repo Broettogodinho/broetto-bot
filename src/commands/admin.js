@@ -225,6 +225,21 @@ const cmds = [
   A({ name: 'soadm', aliases: ['soadmin'], uso: 'soadm on|off', desc: 'só admins usam comandos', run: (ctx) => onoff((ctx.cmd = 'soadm', ctx), 'soadm', '🛡️ Modo só-admin') }),
   A({ name: 'modobrincadeira', aliases: ['brincadeiras'], uso: 'modobrincadeira on|off', desc: 'liga/desliga brincadeiras e jogos', run: (ctx) => onoff((ctx.cmd = 'modobrincadeira', ctx), 'brincadeiras', '🎉 Brincadeiras e jogos') }),
   A({ name: 'tempocmd', aliases: ['cooldown'], uso: 'tempocmd segundos', desc: 'intervalo entre comandos', run: (ctx) => { const s = +ctx.args[0]; if (!(s >= 0 && s <= 600)) return ctx.reply('Use: /tempocmd 10 (0 desliga)'); ctx.g.tempocmd = s; save(); return ctx.reply(s ? `⏱️ Cada membro só pode usar 1 comando a cada ${s}s.` : '⏱️ Sem intervalo.') } }),
+  A({
+    name: 'horariobot', aliases: ['horariodobot', 'bothorario', 'expediente'], uso: 'horariobot 08:00 23:00 | off',
+    desc: 'liga e desliga o bot sozinho todo dia nesses horários',
+    run: (ctx) => {
+      const [x, y] = ctx.args.map((v) => (v || '').toLowerCase())
+      if (x === 'off') { ctx.g.ligarbot = null; ctx.g.desligarbot = null; save(); return ctx.reply('⏰ Horário do bot desligado. Fico ligado direto (ou até alguém usar /bot off).') }
+      if (!validaHora(x) || !validaHora(y)) {
+        const agora = ctx.g.ligarbot || ctx.g.desligarbot ? `liga ${ctx.g.ligarbot || '-'} · desliga ${ctx.g.desligarbot || '-'}` : 'sem horário'
+        return ctx.reply(`⏰ *Horário do bot*\nAgora: ${agora}\n\nUse: /horariobot 08:00 23:00\n(liga às 08:00 e desliga às 23:00, todo dia, horário de Brasília)\n/horariobot off — tira o horário\n\nDesligado, eu não respondo comandos nem zoeira. Admin pode me ligar antes com /bot on.`)
+      }
+      ctx.g.ligarbot = fmtHora(x); ctx.g.desligarbot = fmtHora(y)
+      save()
+      return ctx.reply(`⏰ Fechado! Todo dia eu *ligo às ${ctx.g.ligarbot}* e *desligo às ${ctx.g.desligarbot}* (horário de Brasília). 🤖`)
+    },
+  }),
   ...['abrirgp', 'fechargp'].map((name) => A({
     name, botAdmin: true, uso: `${name} ${name === 'abrirgp' ? '06:00' : '22:00'}|off`, desc: `${name === 'abrirgp' ? 'abre' : 'fecha'} todo dia nesse horário`,
     run: (ctx) => {

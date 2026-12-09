@@ -167,39 +167,116 @@ function emojiLiga(nome) {
   if (/portug/.test(n)) return '🇵🇹'
   if (/argentin/.test(n)) return '🇦🇷'
   if (/feminin/.test(n)) return '👩'
-  if (/mundial|copa do mundo|eliminatorias|amistoso/.test(n)) return '🌍'
+  if (/sub-?\d+|jovem|youth/.test(n)) return '🌱'
+  if (/mundial|intercontinental|copa do mundo|eliminatorias|amistoso/.test(n)) return '🌍'
   return '⚽'
 }
 
 /** texto da agenda do dia (dias: 0 hoje, 1 amanhã). Devolve null se não houver jogos. */
-export async function textoAgenda(dias = 0) {
-  let tv = []
-  try { tv = await jogosNaTv(dias) } catch (e) { console.error('futebolnatv:', e.message) }
-  if (!tv.length) return agendaEspn(dias)
-
-  // placar ao vivo/final vem da ESPN (quando der para casar o jogo)
-  const ts = Date.now() + dias * 86400e3
-  const espn = dias === 1 ? [] : (await Promise.all(LIGAS_AGENDA.map((l) => jogosDaLiga(l, dataAPI(ts))))).flat()
-  const placar = (j) => espn.find((e) => e.hora === j.hora && (mesmoTime(e.casa, j.casa) || mesmoTime(e.fora, j.fora)))
-
-  const grupos = new Map()
-  for (const j of tv) {
-    if (!grupos.has(j.liga)) grupos.set(j.liga, [])
-    grupos.get(j.liga).push(j)
-  }
-  const blocos = [...grupos].map(([liga, js]) => {
-    const linhas = js.sort((x, y) => x.hora.localeCompare(y.hora)).map((j) => {
-      const e = placar(j)
-      const tvs = j.canais.length ? `\n      📺 ${j.canais.join(', ')}` : ''
-      if (e?.estado === 'in') return `🔴 ${j.casa} *${e.gc} x ${e.gf}* ${j.fora} _(${e.detalhe})_${tvs}`
-      if (e?.estado === 'post') return `✅ ${j.casa} *${e.gc} x ${e.gf}* ${j.fora}`
-      return `⏰ *${j.hora}* · ${j.casa} x ${j.fora}${tvs}`
+// ---------- todos os jogos do dia: placardefutebol.com.br (pega estaduais, base, feminino, ligas de fora...) ----------
+const PLACAR = 'https://www.placardefutebol.com.br'
+export async function jogosPlacar(dias = 0) {
+  const caminho = dias === 1 ? '/jogos-de-amanha' : dias === -1 ? '/jogos-de-ontem' : '/jogos-de-hoje'
+  const html = (await fetchBuffer(PLACAR + caminho)).toString('utf8')
+  const out = [], vistos = new Set()
+  let liga = ''
+  for (const m of html.matchAll(/<h3 class="match-list_league-name">([^<]*)<\/h3>|<a href="(\/[^"]+\.html)">([\s\S]*?)<\/a>/g)) {
+    if (m[1] !== undefined) { liga = limpa(m[1]); continue }
+    const [, , href, b] = m
+    if (/mais populares/i.test(liga)) continue // destaque do site (mistura dias); o jogo aparece de novo na liga dele
+    if (vistos.has(href) || !b.includes('status-name')) continue
+    vistos.add(href)
+    const st = limpa((b.match(/status-name">([^<]*)/) || [])[1])
+    const [casa, fora] = [...b.matchAll(/team_link">([^<]*)/g)].map((x) => limpa(x[1]))
+    const gols = [...b.matchAll(/badge-default">([^<]*)/g)].map((x) => limpa(x[1]))
+    const hora = ((st.match(/(\d{1,2}):(\d{2})/) || [])[0] || '').padStart(5, '0')
+    out.push({
+      liga: limpa((b.match(/match-card-league-name">([^<]*)/) || [])[1]) || liga,
+      hora: hora === '00000' ? '' : hora, casa, fora, gc: gols[0], gf: gols[1], status: st,
+      estado: /encerr|fim de jogo|finaliz/i.test(st) ? 'post' : /adiad|cancel|suspen|interromp/i.test(st) ? 'adiado' : /\d{1,2}:\d{2}/.test(st) ? 'pre' : 'in',
     })
-    return `${emojiLiga(liga)} *${liga.toUpperCase()}*\n${linhas.join('\n')}`
+  }
+  return out.filter((j) => j.casa && j.fora)
+}
+
+// ordem dos campeonatos: Brasil e principais primeiro
+function pesoLiga(nome) {
+  const n = norm(nome)
+  const ordem = [/brasileir.*serie a|brasileirao$/, /copa do brasil/, /libertadores/, /sul-?americana/, /brasileir.*serie b/, /mundial|intercontinental|copa do mundo/, /champions/, /europa league/, /conference/,
+    /ingles|premier/, /espanhol|la liga/, /italiano/, /alemao|bundesliga/, /frances/, /portugues/, /argentin/, /paulista|carioca|mineiro|gaucho|baiano|pernambucano|cearense|paranaense|catarinense|goiano/,
+    /brasileir/, /amistos|eliminator|selec/]
+  const i = ordem.findIndex((r) => r.test(n))
+  const base = i < 0 ? 100 : i
+  return base + (/feminin/.test(n) ? 30 : 0) + (/sub-?\d+|juvenil|junior|base|jovem/.test(n) ? 40 : 0)
+}
+const linhaAgenda = (j, tvs = '') => {
+  if (j.estado === 'in') return `🔴 ${j.casa} *${j.gc ?? 0} x ${j.gf ?? 0}* ${j.fora} _(${j.status || 'ao vivo'})_${tvs}`
+  if (j.estado === 'post') return `✅ ${j.casa} *${j.gc ?? '-'} x ${j.gf ?? '-'}* ${j.fora}`
+  if (j.estado === 'adiado') return `⛔ ${j.casa} x ${j.fora} _(${j.status.toLowerCase()})_`
+  return `⏰ *${j.hora}* · ${j.casa} x ${j.fora}${tvs}`
+}
+const agrupaLiga = (js) => {
+  const grupos = new Map()
+  for (const j of js) { if (!grupos.has(j.liga)) grupos.set(j.liga, []); grupos.get(j.liga).push(j) }
+  return [...grupos].sort((a, b) => pesoLiga(a[0]) - pesoLiga(b[0]) || a[0].localeCompare(b[0]))
+}
+
+/** agenda do dia: jogos com transmissão (com canais) + todos os outros jogos do dia.
+ *  modo: 'tudo' (padrão) | 'tv' (só com transmissão confirmada) */
+export async function textoAgenda(dias = 0, modo = 'tudo') {
+  const [tvR, plR] = await Promise.allSettled([jogosNaTv(dias), jogosPlacar(dias)])
+  const tv = tvR.status === 'fulfilled' ? tvR.value : []
+  const todos = plR.status === 'fulfilled' ? plR.value : []
+  if (tvR.status === 'rejected') console.error('futebolnatv:', tvR.reason?.message)
+  if (plR.status === 'rejected') console.error('placardefutebol:', plR.reason?.message)
+  if (!tv.length && !todos.length) return agendaEspn(dias)
+
+  // placar ao vivo/final dos jogos da TV: do placardefutebol (ou ESPN)
+  const ts = Date.now() + dias * 86400e3
+  const espn = dias === 1 || todos.length ? [] : (await Promise.all(LIGAS_AGENDA.map((l) => jogosDaLiga(l, dataAPI(ts))))).flat()
+  const cat = (t) => (/sub-?\d+|u-?\d{2}\b/i.test(t) ? 'base' : /feminin|women/i.test(t) ? 'fem' : 'prof')
+  const usados = new Set()
+  // 1º tenta casar os dois times; se não der, mesmo horário + um dos times (nunca reaproveita um jogo já casado)
+  const casa = (j, lista) => {
+    const ok = (e) => !usados.has(e) && cat(e.casa + e.liga) === cat(j.casa + j.liga)
+    return lista.find((e) => ok(e) && mesmoTime(e.casa, j.casa) && mesmoTime(e.fora, j.fora)) ||
+      lista.find((e) => ok(e) && e.hora === j.hora && (mesmoTime(e.casa, j.casa) || mesmoTime(e.fora, j.fora)))
+  }
+  const comTv = tv.map((j) => {
+    const p = casa(j, todos) || casa(j, espn)
+    if (p) usados.add(p)
+    return { ...j, estado: p?.estado || (j.status === 'final' ? 'post' : j.status === 'live' ? 'in' : 'pre'), gc: p?.gc, gf: p?.gf, status: p?.status || p?.detalhe || '' }
   })
+  const ehBase = (j) => /sub-?\d+|juvenil|junior|júnior|liga jovem|youth/i.test(j.liga + ' ' + j.casa)
+  const outrosTodos = modo === 'tv' ? [] : todos.filter((j) => !usados.has(j))
+  const outros = modo === 'completa' ? outrosTodos : outrosTodos.filter((j) => !ehBase(j))
+  const base = outrosTodos.length - outros.length
+
   const a = agora(ts)
-  const titulo = dias === 1 ? 'AGENDA DE AMANHÃ' : 'AGENDA DO DIA'
-  return `⚽📅 *${titulo}* — ${SEMANA[a.semana]}, ${a.data}\n_${tv.length} jogo${tv.length > 1 ? 's' : ''} · horário de Brasília_\n\n${blocos.join('\n\n')}\n\n_📺 Onde assistir: futebolnatv.com.br · placar ao vivo: /aovivo_`
+  const titulo = dias === 1 ? 'AGENDA DE AMANHÃ' : dias === -1 ? 'JOGOS DE ONTEM' : 'AGENDA DO DIA'
+  const total = comTv.length + outrosTodos.length
+  let txt = `⚽📅 *${titulo}* — ${SEMANA[a.semana]}, ${a.data}\n_${total} jogo${total !== 1 ? 's' : ''}${comTv.length ? ` · 📺 ${comTv.length} com transmissão` : ''} · horário de Brasília_`
+
+  if (comTv.length) {
+    txt += '\n\n━━━ 📺 *COM TRANSMISSÃO* ━━━\n\n' + agrupaLiga(comTv).map(([liga, js]) =>
+      `${emojiLiga(liga)} *${liga.toUpperCase()}*\n${js.sort((x, y) => x.hora.localeCompare(y.hora)).map((j) => linhaAgenda(j, j.canais.length && j.estado !== 'post' ? `\n      📺 ${j.canais.join(', ')}` : '')).join('\n')}`).join('\n\n')
+  }
+  if (outros.length) {
+    const LIM = modo === 'completa' ? 80 : 40
+    const ordenados = agrupaLiga(outros)
+    let n = 0
+    const blocos = []
+    for (const [liga, js] of ordenados) {
+      if (n >= LIM) break
+      const l = js.sort((x, y) => x.hora.localeCompare(y.hora)).slice(0, LIM - n)
+      n += l.length
+      blocos.push(`${emojiLiga(liga)} *${liga}*\n${l.map((j) => linhaAgenda(j)).join('\n')}`)
+    }
+    const sobra = outros.length - n
+    txt += `\n\n━━━ 📋 *OUTROS JOGOS* ━━━\n_sem transmissão confirmada na TV_\n\n${blocos.join('\n\n')}${sobra > 0 ? `\n\n_…e mais ${sobra} jogo(s)._` : ''}${base > 0 ? `\n_+ ${base} jogo(s) de categorias de base: /agenda completa_` : ''}`
+  }
+  txt += `\n\n_📺 Fontes: futebolnatv.com.br e placardefutebol.com.br · só com TV: /agenda tv · placar ao vivo: /aovivo_`
+  return txt
 }
 
 export default [
@@ -302,10 +379,12 @@ export default [
   },
   {
     name: 'agenda', aliases: ['agendadodia', 'agendafutebol', 'jogosnatv', 'ondeassistir'], cat: 'futebol', lento: true,
-    uso: 'agenda [amanha]', desc: 'agenda do dia: todos os jogos em ordem de horário e onde costuma passar',
+    uso: 'agenda [amanha|ontem] [tv|completa]', desc: 'agenda do dia: jogos com transmissão (canais) + todos os outros jogos',
     run: async (ctx) => {
-      const dias = norm(ctx.args[0]) === 'amanha' ? 1 : 0
-      const txt = await textoAgenda(dias)
+      const args = ctx.args.map(norm)
+      const dias = args.includes('amanha') ? 1 : args.includes('ontem') ? -1 : 0
+      const modo = args.some((x) => ['tv', 'transmissao', 'canais'].includes(x)) ? 'tv' : args.some((x) => ['completa', 'tudo', 'todos', 'base'].includes(x)) ? 'completa' : 'tudo'
+      const txt = await textoAgenda(dias, modo)
       return ctx.reply(txt || `📅 Não tem jogo das principais ligas ${dias ? 'amanhã' : 'hoje'} 😴\nTente */agenda amanha*`)
     },
   },
