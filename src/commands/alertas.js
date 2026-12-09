@@ -105,6 +105,12 @@ function placar(comp) {
   return { casa, fora, txt: `${nomeT(casa)} *${sc(casa)} x ${sc(fora)}* ${nomeT(fora)}` }
 }
 
+// "Gol! Barcelona 1, Manchester City 0." / "Fim do primeiro tempo, Barcelona 1, Manchester City 0."
+function placarDoTexto(t = '') {
+  const m = t.match(/(?:Gol!|tempo,)\s*(.+?)\s(\d+),\s*(.+?)\s(\d+)\./)
+  return m ? `${m[1]} *${m[2]} x ${m[4]}* ${m[3]}` : null
+}
+
 function textoEscalacao(s, titulo) {
   const blocos = (s.rosters || []).map((t) => {
     const tit = (t.roster || []).filter((p) => p.starter).sort((a, b) => (+a.formationPlace || 99) - (+b.formationPlace || 99))
@@ -163,14 +169,14 @@ async function acompanhar(j) {
     else if (ev.scoringPlay || /^goal/.test(tipo)) {
       const anotou = ev.participants?.[0]?.athlete?.displayName
       const assist = ev.participants?.[1]?.athlete?.displayName
-      const m = (ev.text || '').match(/Gol!\s*(.+?)\s(\d+),\s*(.+?)\s(\d+)\./)
-      const placarGol = m ? `${m[1]} *${m[2]} x ${m[4]}* ${m[3]}` : p.txt
+      const placarGol = placarDoTexto(ev.text) || p.txt
+      E.placar = placarGol
       const jeito = /header/.test(tipo) ? ' (de cabeça)' : /penalty/.test(tipo) ? ' (de pênalti)' : /own/.test(tipo) ? ' (contra)' : ''
       msg = `⚽ *GOOOL${ev.team?.displayName ? ` DO ${ev.team.displayName.toUpperCase()}` : ''}!*${min}\n${anotou ? `👟 ${anotou}${jeito}${assist ? ` · 🅰️ ${assist}` : ''}\n` : ''}\n${placarGol}`
     } else if (/red-card/.test(tipo)) {
       msg = `🟥 *EXPULSO!*${min} ${ev.participants?.[0]?.athlete?.displayName || ''}${ev.team?.displayName ? ` (${ev.team.displayName})` : ''}\n${p.txt}`
-    } else if (tipo === 'halftime' && !E.fases.intervalo) { E.fases.intervalo = true; msg = `⏸️ *INTERVALO*\n${p.txt}` }
-    else if (tipo === 'start-2nd-half' && !E.fases.segundo) { E.fases.segundo = true; msg = `▶️ *COMEÇA O 2º TEMPO*\n${p.txt}` }
+    } else if (tipo === 'halftime' && !E.fases.intervalo) { E.fases.intervalo = true; E.placar = placarDoTexto(ev.text) || E.placar; msg = `⏸️ *INTERVALO*\n${E.placar || p.txt}` }
+    else if (tipo === 'start-2nd-half' && !E.fases.segundo) { E.fases.segundo = true; msg = `▶️ *COMEÇA O 2º TEMPO*\n${E.placar || p.txt.replace(/\*\d+ x \d+\*/, '*0 x 0*')}` }
     if (msg) { save(); await enviar(j, msg) }
   }
   if (st.state === 'post' && !E.fases.fim) {
