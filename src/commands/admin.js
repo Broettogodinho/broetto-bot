@@ -120,9 +120,28 @@ const cmds = [
   A({ name: 'maxadv', uso: 'maxadv 3', desc: 'quantas advertências até remover', run: (ctx) => { const n = +ctx.args[0]; if (!(n >= 1 && n <= 20)) return ctx.reply('Use: /maxadv 3'); ctx.g.maxadv = n; save(); return ctx.reply(`✅ Remove na ${n}ª advertência.`) } }),
   A({
     name: 'mute', aliases: ['mutar', 'silenciar'], uso: 'mute @', desc: 'apaga tudo que a pessoa mandar',
-    run: (ctx) => { const l = alvos(ctx); if (!l.length) return ctx.reply('Use: /mute @'); for (const a of l) if (!ctx.g.mutados.some((x) => sameUser(x, a))) ctx.g.mutados.push(bare(a)); save(); return ctx.reply(`🔇 Silenciado(s): ${l.map(tag).join(' ')}${ctx.isBotAdmin ? '' : '\n⚠️ Preciso ser admin pra apagar as mensagens.'}`, { mentions: l }) },
+    run: (ctx) => { const l = alvos(ctx); if (!l.length) return ctx.reply('Use: /mute @'); for (const a of l) if (!ctx.g.mutados.some((x) => sameUser(x, a))) ctx.g.mutados.push(bare(a)); save(); return ctx.reply(`🔇 Silenciado(s): ${l.map(tag).join(' ')}${ctx.g.desmutarDiario !== false ? '\n🕛 Até a meia-noite (ou até um admin usar /desmute).' : ''}${ctx.isBotAdmin ? '' : '\n⚠️ Preciso ser admin pra apagar as mensagens.'}`, { mentions: l }) },
   }),
-  A({ name: 'desmute', aliases: ['desmutar'], uso: 'desmute @', desc: 'deixa falar de novo', run: (ctx) => { const l = alvos(ctx); if (!l.length) return ctx.reply('Use: /desmute @'); ctx.g.mutados = ctx.g.mutados.filter((x) => !l.some((a) => sameUser(a, x))); save(); return ctx.reply(`🔊 Pode falar: ${l.map(tag).join(' ')}`, { mentions: l }) } }),
+  A({
+    name: 'desmute', aliases: ['desmutar'], uso: 'desmute @ | todos', desc: 'deixa falar de novo (uma pessoa ou todos)',
+    run: (ctx) => {
+      if (['todos', 'geral', 'all', 'tudo'].includes(norm(ctx.args[0]))) {
+        const l = ctx.g.mutados
+        if (!l.length) return ctx.reply('Ninguém está mutado 😇')
+        ctx.g.mutados = []
+        save()
+        return ctx.reply(`🔊 *Todo mundo liberado!* Desmutei ${l.length} pessoa(s): ${l.map(tag).join(' ')}`, { mentions: l })
+      }
+      const l = alvos(ctx)
+      if (!l.length) return ctx.reply(`Use: /desmute @pessoa (ou responda a mensagem dela)\nou: /desmute todos${ctx.g.mutados.length ? `\n\n🔇 Mutados agora: ${ctx.g.mutados.length} (veja com /mutados)` : ''}`)
+      const antes = ctx.g.mutados.length
+      ctx.g.mutados = ctx.g.mutados.filter((x) => !l.some((a) => sameUser(a, x)))
+      save()
+      if (antes === ctx.g.mutados.length) return ctx.reply(`${l.map(tag).join(' ')} não estava mutado.`, { mentions: l })
+      return ctx.reply(`🔊 Pode falar: ${l.map(tag).join(' ')}`, { mentions: l })
+    },
+  }),
+  A({ name: 'mutediario', aliases: ['desmutardiario'], uso: 'mutediario on|off', desc: 'desmuta todo mundo todo dia à meia-noite', run: (ctx) => { const v = norm(ctx.args[0]); if (!['on', 'off'].includes(v)) return ctx.reply(`🕛 Desmutar todos à meia-noite: ${ctx.g.desmutarDiario !== false ? 'on' : 'off'}\n\nUse: /mutediario on | off`); ctx.g.desmutarDiario = v === 'on'; save(); return ctx.reply(v === 'on' ? '🕛 Fechado: toda meia-noite todo mundo é desmutado.' : '🕛 Os mutes não acabam mais sozinhos à meia-noite.') } }),
   A({ name: 'mutados', desc: 'quem está silenciado', run: (ctx) => ctx.reply(ctx.g.mutados.length ? `🔇 *MUTADOS*\n${ctx.g.mutados.map(tag).join('\n')}` : 'Ninguém mutado.', { mentions: ctx.g.mutados }) }),
   A({
     name: 'del', aliases: ['apagar', 'd'], botAdmin: true, uso: 'del (respondendo)', desc: 'apaga a mensagem',

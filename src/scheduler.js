@@ -50,12 +50,16 @@ async function tick() {
       await bot.sock.sendMessage(jid, { text: `😴 *Bot desligado.*${g.ligarbot ? ` Volto às ${g.ligarbot}.` : ''}\nAté lá não respondo comandos. Admin pode me ligar antes com /bot on.` })
     })
     // meia-noite: zera as advertências de todo mundo (desliga com /advdiaria off)
-    if (a.hm === '00:00' && g.zerarAdvDiario !== false) uma('zeraradv', async () => {
-      const com = Object.values(g.membros || {}).filter((m) => m.adv > 0)
-      if (!com.length) return
+    // e desmuta todo mundo (desliga com /mutediario off)
+    if (a.hm === '00:00') uma('meianoite', async () => {
+      const com = g.zerarAdvDiario !== false ? Object.values(g.membros || {}).filter((m) => m.adv > 0) : []
       for (const m of com) m.adv = 0
+      const mutados = g.desmutarDiario !== false ? g.mutados.length : 0
+      if (mutados) g.mutados = []
+      if (!com.length && !mutados) return
       save()
-      if (g.bot) await bot.sock.sendMessage(jid, { text: `🕛 *Meia-noite!* Zerei as advertências de ${com.length} pessoa(s). Dia novo, ficha limpa 😇` })
+      const partes = [com.length && `zerei as advertências de ${com.length} pessoa(s)`, mutados && `desmutei ${mutados} pessoa(s)`].filter(Boolean)
+      if (g.bot) await bot.sock.sendMessage(jid, { text: `🕛 *Meia-noite!* ${partes.join(' e ').replace(/^./, (c) => c.toUpperCase())}. Dia novo, ficha limpa 😇` })
     })
     if (!g.bot) continue
     if (g.abrirgp === a.hm) uma('abrir', async () => { await bot.sock.groupSettingUpdate(jid, 'not_announcement'); await bot.sock.sendMessage(jid, { text: '🔓 Grupo aberto! Bom dia 🌞' }) })
