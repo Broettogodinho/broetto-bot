@@ -49,6 +49,14 @@ async function tick() {
       g.bot = false; save()
       await bot.sock.sendMessage(jid, { text: `😴 *Bot desligado.*${g.ligarbot ? ` Volto às ${g.ligarbot}.` : ''}\nAté lá não respondo comandos. Admin pode me ligar antes com /bot on.` })
     })
+    // meia-noite: zera as advertências de todo mundo (desliga com /advdiaria off)
+    if (a.hm === '00:00' && g.zerarAdvDiario !== false) uma('zeraradv', async () => {
+      const com = Object.values(g.membros || {}).filter((m) => m.adv > 0)
+      if (!com.length) return
+      for (const m of com) m.adv = 0
+      save()
+      if (g.bot) await bot.sock.sendMessage(jid, { text: `🕛 *Meia-noite!* Zerei as advertências de ${com.length} pessoa(s). Dia novo, ficha limpa 😇` })
+    })
     if (!g.bot) continue
     if (g.abrirgp === a.hm) uma('abrir', async () => { await bot.sock.groupSettingUpdate(jid, 'not_announcement'); await bot.sock.sendMessage(jid, { text: '🔓 Grupo aberto! Bom dia 🌞' }) })
     if (g.fechargp === a.hm) uma('fechar', async () => { await bot.sock.groupSettingUpdate(jid, 'announcement'); await bot.sock.sendMessage(jid, { text: '🔒 Grupo fechado. Até amanhã 🌙' }) })

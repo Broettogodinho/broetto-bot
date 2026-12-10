@@ -2,7 +2,7 @@ import { membro, save } from '../db.js'
 import { tag, num, bare, norm, sameUser, findParticipant, validaHora, fmtHora, phoneOf, dur, rand } from '../lib/utils.js'
 import { TIPOS_ANTI, advertir } from '../guards.js'
 import config from '../../config.js'
-import { resumo, todas, esquecer, limpar, listaGirias, addGiria, removerGiria } from '../lib/aprender.js'
+import { resumo, todas, esquecer, limpar, addGiria, removerGiria } from '../lib/aprender.js'
 
 const onoff = (ctx, campo, rotulo, { extra } = {}) => {
   const v = norm(ctx.args[0])
@@ -104,6 +104,7 @@ const cmds = [
   }),
   A({ name: 'rmadv', uso: 'rmadv @', desc: 'tira uma advertência', run: (ctx) => { const a = ctx.alvo(); if (!a) return ctx.reply('Use: /rmadv @'); const mb = membro(ctx.g, a); mb.adv = Math.max(0, mb.adv - 1); save(); return ctx.reply(`✅ ${tag(a)} agora tem ${mb.adv}/${ctx.g.maxadv}`, { mentions: [a] }) } }),
   A({ name: 'zeraradv', uso: 'zeraradv @ | todos', desc: 'zera as advertências de alguém (ou de todos)', run: (ctx) => { if (['todos', 'geral', 'all'].includes(norm(ctx.args[0]))) return zerarTodas(ctx); const a = ctx.alvo(); if (!a) return ctx.reply('Use: /zeraradv @pessoa\nou: /zeraradv todos'); membro(ctx.g, a).adv = 0; save(); return ctx.reply(`✅ Advertências de ${tag(a)} zeradas.`, { mentions: [a] }) } }),
+  A({ name: 'advdiaria', aliases: ['zerardiario', 'zeraradvdiario'], uso: 'advdiaria on|off', desc: 'zera as advertências de todos todo dia à meia-noite', run: (ctx) => { const v = norm(ctx.args[0]); if (!['on', 'off'].includes(v)) return ctx.reply(`🕛 Zerar advertências à meia-noite: ${ctx.g.zerarAdvDiario !== false ? 'on' : 'off'}\n\nUse: /advdiaria on | off`); ctx.g.zerarAdvDiario = v === 'on'; save(); return ctx.reply(v === 'on' ? '🕛 Fechado: toda meia-noite as advertências de todo mundo são zeradas.' : '🕛 As advertências não zeram mais sozinhas (só com /zeraradvs).') } }),
   A({ name: 'zeraradvs', aliases: ['zerartodasadv', 'resetadvs', 'limparadvs', 'anistia'], uso: 'zeraradvs', desc: 'zera as advertências de todo mundo', run: (ctx) => zerarTodas(ctx) }),
   A({ name: 'advbot', uso: 'advbot on|off', desc: 'advertência pra quem ofender o bot (não vale com /rage)', run: (ctx) => { const v = norm(ctx.args[0]); if (!['on', 'off'].includes(v)) return ctx.reply(`Use: /advbot on | off\nAgora: ${ctx.g.advbot !== false ? 'on' : 'off'}\n\nQuem ofender o bot (marcando, respondendo ou chamando de bot/broetto/robô) leva advertência. Palavrão solto não conta. Com /rage ligado, xingar o bot é liberado.`); ctx.g.advbot = v === 'on'; save(); return ctx.reply(v === 'on' ? '🤖🛡️ Quem me ofender leva advertência.' : '🤖 Advertência por ofender o bot desligada.') } }),
   A({ name: 'interagir', aliases: ['conversar'], uso: 'interagir on|off', desc: 'bot também responde quando só falam "bot", "broetto" ou "robô"', run: (ctx) => { const v = norm(ctx.args[0]); if (!['on', 'off'].includes(v)) return ctx.reply(`Use: /interagir on | off\nAgora: ${ctx.g.interagir !== false ? 'on' : 'off'}\n\nQuem me marca ou responde minha mensagem eu respondo sempre. Com on, também respondo quando alguém só fala bot, broetto ou robô na conversa.`); ctx.g.interagir = v === 'on'; save(); return ctx.reply(v === 'on' ? '🤖 Fechou! Falou meu nome, eu apareço 👀' : '🤐 Beleza, só falar meu nome não me chama mais. Marcou ou respondeu, eu respondo.') } }),
@@ -386,63 +387,75 @@ const cmds = [
 
 
 const NOMES_TIPO = { xingou: 'xingou', elogio: 'elogio', risada: 'risada', saudacao: 'saudação', pergunta: 'pergunta', desculpa: 'desculpa', triste: 'triste', outro: 'outros' }
-const modoArg = (a) => (['rage', 'cute'].includes(norm(a)) ? norm(a) : null)
+const modoArg = (a) => (['rage', 'cute', 'normal'].includes(norm(a)) ? norm(a) : null)
+const G_ = (o) => ({ cat: 'admin', grupo: true, ...o })
 const aprendizado = [
   A({
-    name: 'aprender', aliases: ['aprendizado'], uso: 'aprender on|off', desc: 'liga/desliga o bot aprender frases novas de rage/cute com a conversa deste grupo',
+    name: 'aprender', aliases: ['aprendizado'], uso: 'aprender on|off', desc: 'liga/desliga o bot aprender com a conversa deste grupo',
     run: (ctx) => {
       const v = norm(ctx.args[0])
       const ligado = ctx.g.aprender !== false
-      if (!['on', 'off'].includes(v)) return ctx.reply(`🧠 *Aprendizado*: ${ligado ? '✅ ligado' : '❌ desligado'}\n\nO bot aprende xingamentos (rage) e carinhos (cute) que vocês usam quando falam com ele ou respondem alguém, e reaproveita em todos os grupos.\nGíria nova (ex.: "fulano é desaguado") vira xingamento depois de 3 usos, de 2 pessoas diferentes.\nNão aprende: links, números, nomes, preconceito, ameaça, nada sexual.\n\n/aprender on | off\n/aprendidos rage | cute\n/girias`)
+      if (!['on', 'off'].includes(v)) return ctx.reply(`🧠 *Aprendizado*: ${ligado ? '✅ ligado' : '❌ desligado'}\n\nCada grupo ensina o seu próprio bot. Eu aprendo o tempo todo com a conversa daqui:\n• *frases* de quem fala comigo ou responde alguém (xingamentos, elogios, risadas...)\n• *gírias* novas de xingamento e de elogio (3 usos de 2 pessoas)\n• *bordões* que o grupo repete (4 usos de 3 pessoas)\n• e se vocês rirem do que eu falo, eu repito mais; se acharem sem graça, eu esqueço\n\nNão aprendo: links, números, preconceito, ameaça, nada sexual. Nomes viram o nome de quem fala comigo.\n\n/cerebro — o que eu já sei\n/aprender on | off`)
       ctx.g.aprender = v === 'on'
       save()
-      return ctx.reply(v === 'on' ? '🧠 Pronto, tô de ouvido ligado. Vou aprender umas expressões novas com vocês 👀' : '🙉 Beleza, não aprendo mais nada deste grupo.')
+      return ctx.reply(v === 'on' ? '🧠 Pronto, tô de ouvido ligado. Vou aprender com vocês 👀' : '🙉 Beleza, não aprendo mais nada deste grupo.')
     },
   }),
-  {
-    name: 'aprendidos', cat: 'admin', uso: 'aprendidos rage|cute', desc: 'mostra as frases que o bot aprendeu',
+  G_({
+    name: 'cerebro', aliases: ['oqueaprendeu', 'qi'], uso: 'cerebro', desc: 'mostra o que o bot já aprendeu neste grupo',
+    run: (ctx) => {
+      const r = resumo(ctx.g)
+      const dias = Math.max(1, Math.round((Date.now() - r.desde) / 86400e3))
+      const barra = '🟩'.repeat(Math.min(10, r.nivel)) + '⬜'.repeat(Math.max(0, 10 - r.nivel))
+      const gr = r.girias.filter((x) => x.tom === 'rage').map((x) => x.p), gc = r.girias.filter((x) => x.tom === 'cute').map((x) => x.p)
+      return ctx.reply(`🧠 *CÉREBRO DO BOT NESTE GRUPO*\nNível ${r.nivel} ${barra}\n_${r.lidas} mensagens lidas em ${dias} dia(s)_\n\n` +
+        `💬 *Frases:* 😡 ${r.frases.rage} rage · 🥰 ${r.frases.cute} cute · 🙂 ${r.frases.normal} normal\n` +
+        `🗣️ *Gírias:* ${r.girias.length}${gr.length ? `\n   😡 ${gr.slice(0, 12).join(', ')}` : ''}${gc.length ? `\n   🥰 ${gc.slice(0, 12).join(', ')}` : ''}\n` +
+        `🔁 *Bordões:* ${r.bordoes.length}${r.bordoes.length ? `\n${r.bordoes.slice(-8).map((x) => `   • "${x.d || x.e}"`).join('\n')}` : ''}` +
+        `${r.quaseGirias.length || r.quaseBordoes.length ? `\n\n⏳ *Quase aprendendo:* ${[...r.quaseGirias.map(([w]) => w), ...r.quaseBordoes.map(([e, c]) => `"${c.d || e}"`)].slice(0, 8).join(', ')}` : ''}` +
+        `\n\nVer frases: /aprendidos rage | cute | normal · Admin apaga com /esquecer trecho`)
+    },
+  }),
+  G_({
+    name: 'aprendidos', uso: 'aprendidos rage|cute|normal', desc: 'mostra as frases que o bot aprendeu neste grupo',
     run: (ctx) => {
       const modo = modoArg(ctx.args[0])
-      if (!modo) {
-        const linha = (m) => { const r = resumo(m); const tot = r.reduce((s, [, n]) => s + n, 0); return `${m === 'rage' ? '😡 Rage' : '🥰 Cute'}: *${tot}* frases${tot ? `\n   ${r.map(([t, n]) => `${NOMES_TIPO[t] || t} ${n}`).join(' · ')}` : ''}` }
-        return ctx.reply(`🧠 *O que eu aprendi*\n\n${linha('rage')}\n${linha('cute')}\n\nVer as frases: /aprendidos rage ou /aprendidos cute`)
-      }
-      const l = todas(modo).slice(0, 25)
-      if (!l.length) return ctx.reply(`Ainda não aprendi nada de ${modo}. Conversem comigo com o /${modo} ligado 😏`)
-      return ctx.reply(`🧠 *Últimas frases de ${modo}* (${l.length})\n\n${l.map((x, i) => `${i + 1}. ${x.t} _(${NOMES_TIPO[x.tipo] || x.tipo}${x.c > 1 ? `, ${x.c}x` : ''})_`).join('\n')}\n\n🗑️ Dono apaga com /esquecer ${modo} trecho`)
+      if (!modo) return ctx.reply('Use: /aprendidos rage · /aprendidos cute · /aprendidos normal\nResumo de tudo: /cerebro')
+      const l = todas(ctx.g, modo).slice(0, 25)
+      if (!l.length) return ctx.reply(`Ainda não aprendi frases de ${modo} aqui. Conversem comigo 😏`)
+      return ctx.reply(`🧠 *Últimas frases de ${modo}* (${l.length})\n\n${l.map((x, i) => `${i + 1}. ${x.t} _(${NOMES_TIPO[x.tipo] || x.tipo}${x.c > 1 ? `, ${x.c}x` : ''})_`).join('\n')}\n\n🗑️ Admin apaga com /esquecer trecho`)
     },
-  },
-  {
-    name: 'girias', aliases: ['giriasrage'], cat: 'admin', uso: 'girias', desc: 'gírias novas que o bot aprendeu como xingamento',
+  }),
+  G_({
+    name: 'girias', aliases: ['giriasrage', 'giriasdogrupo'], uso: 'girias', desc: 'gírias que o bot aprendeu neste grupo',
     run: (ctx) => {
-      const G = listaGirias()
-      const ok = G.ok.map((x) => x.p)
-      const quase = Object.entries(G.cand).filter(([, c]) => c.c >= 2).sort((a, b) => b[1].c - a[1].c).slice(0, 10)
-      return ctx.reply(`🗣️ *Gírias aprendidas* (${ok.length})\n${ok.length ? ok.map((w) => `• ${w}`).join('\n') : '_nenhuma ainda_'}${quase.length ? `\n\n⏳ *Quase lá*\n${quase.map(([w, c]) => `• ${w} — ${c.c} uso(s), ${c.quem.length} pessoa(s)`).join('\n')}` : ''}\n\nVira gíria com 3 usos de 2 pessoas diferentes, tipo "fulano é desaguado".\nDono: /addgiria palavra · /esquecergiria palavra`)
+      const r = resumo(ctx.g)
+      const lin = (tom) => r.girias.filter((x) => x.tom === tom).map((x) => `• ${x.p}`).join('\n') || '_nenhuma ainda_'
+      return ctx.reply(`🗣️ *GÍRIAS DO GRUPO*\n\n😡 *Xingamento*\n${lin('rage')}\n\n🥰 *Elogio*\n${lin('cute')}${r.quaseGirias.length ? `\n\n⏳ *Quase lá*\n${r.quaseGirias.map(([w, c]) => `• ${w} — ${c.c} uso(s), ${c.quem.length} pessoa(s)`).join('\n')}` : ''}\n\nVira gíria com 3 usos de 2 pessoas ("fulano é desaguado", "tá muito brabo 🔥").\nAdmin: /addgiria palavra [elogio] · /esquecergiria palavra`)
     },
-  },
-  {
-    name: 'addgiria', cat: 'admin', dono: true, uso: 'addgiria palavra', desc: 'ensina uma gíria de xingamento na hora (só dono)',
-    run: (ctx) => { const w = addGiria(ctx.args[0] || ''); return ctx.reply(w ? `🗣️ Aprendi: *${w}* agora é xingamento 😈` : 'Use: /addgiria palavra') },
-  },
-  {
-    name: 'esquecergiria', cat: 'admin', dono: true, uso: 'esquecergiria palavra', desc: 'apaga uma gíria e não aprende de novo (só dono)',
-    run: (ctx) => { if (!ctx.args[0]) return ctx.reply('Use: /esquecergiria palavra'); removerGiria(ctx.args[0]); return ctx.reply(`🗑️ Esqueci *${norm(ctx.args[0])}* e não aprendo mais.`) },
-  },
-  {
-    name: 'esquecer', cat: 'admin', dono: true, uso: 'esquecer rage|cute trecho', desc: 'apaga frases aprendidas que contêm o trecho (só dono)',
+  }),
+  A({
+    name: 'addgiria', uso: 'addgiria palavra [elogio]', desc: 'ensina uma gíria na hora (xingamento ou elogio)',
+    run: (ctx) => { const tom = /elogio|cute|fofo/.test(norm(ctx.args[1])) ? 'cute' : 'rage'; const w = addGiria(ctx.g, ctx.args[0] || '', tom); return ctx.reply(w ? `🗣️ Aprendi: *${w}* agora é ${tom === 'cute' ? 'elogio 🥰' : 'xingamento 😈'} neste grupo` : 'Use: /addgiria palavra  ou  /addgiria palavra elogio') },
+  }),
+  A({
+    name: 'esquecergiria', uso: 'esquecergiria palavra', desc: 'apaga uma gíria e não aprende de novo',
+    run: (ctx) => { if (!ctx.args[0]) return ctx.reply('Use: /esquecergiria palavra'); removerGiria(ctx.g, ctx.args[0]); return ctx.reply(`🗑️ Esqueci *${norm(ctx.args[0])}* e não aprendo mais aqui.`) },
+  }),
+  A({
+    name: 'esquecer', uso: 'esquecer [rage|cute|normal] trecho', desc: 'apaga frases e bordões aprendidos que contêm o trecho',
     run: (ctx) => {
-      const modo = modoArg(ctx.args[0])
-      const trecho = ctx.args.slice(1).join(' ')
-      if (!modo || trecho.length < 2) return ctx.reply('Use: /esquecer rage trecho da frase\nou: /esquecer cute trecho da frase')
-      const n = esquecer(modo, trecho)
-      return ctx.reply(n ? `🗑️ Esqueci ${n} frase(s) de ${modo}.` : 'Não achei nenhuma frase com esse trecho.')
+      let modo = modoArg(ctx.args[0])
+      const trecho = (modo ? ctx.args.slice(1) : ctx.args).join(' ')
+      if (trecho.length < 2) return ctx.reply('Use: /esquecer trecho da frase\nou só num modo: /esquecer rage trecho')
+      const n = esquecer(ctx.g, modo, trecho)
+      return ctx.reply(n ? `🗑️ Esqueci ${n} coisa(s) com "${trecho}".` : 'Não achei nada com esse trecho.')
     },
-  },
-  {
-    name: 'limparaprendido', cat: 'admin', dono: true, uso: 'limparaprendido [rage|cute]', desc: 'apaga tudo que o bot aprendeu (só dono)',
-    run: (ctx) => { const modo = modoArg(ctx.args[0]); limpar(modo); return ctx.reply(`🧹 Apaguei tudo que eu tinha aprendido${modo ? ` de ${modo}` : ''}.`) },
-  },
+  }),
+  A({
+    name: 'limparaprendido', aliases: ['resetarcerebro'], uso: 'limparaprendido [rage|cute|normal|girias|bordoes]', desc: 'apaga o que o bot aprendeu neste grupo',
+    run: (ctx) => { const a = norm(ctx.args[0]); const modo = modoArg(a) || (['girias', 'bordoes'].includes(a) ? a : null); limpar(ctx.g, modo); return ctx.reply(`🧹 Apaguei ${modo ? `o que eu tinha aprendido de ${modo}` : 'tudo que eu tinha aprendido'} neste grupo.`) },
+  }),
 ]
 
 export default [...cmds, ...aprendizado]

@@ -26,9 +26,9 @@ export function temOfensa(texto) {
 // Ofensa de verdade (chamar alguém de algo), sem contar palavrão solto ("porra", "caralho", "merda"...)
 const SO_PALAVRAO = new Set(['merda', 'bosta', 'porra', 'caralho', 'puta'])
 const OFENSAS_REAIS = OFENSAS.filter((o) => !SO_PALAVRAO.has(o))
-export function temOfensaReal(texto) {
+export function temOfensaReal(texto, g) {
   const t = ` ${norm(texto).replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ')} `
-  return OFENSAS_REAIS.some((o) => t.includes(` ${o} `) || (!o.includes(' ') && t.includes(` ${o}s `))) || temGiria(t)
+  return OFENSAS_REAIS.some((o) => t.includes(` ${o} `) || (!o.includes(' ') && t.includes(` ${o}s `))) || temGiria(t, g)
 }
 // chamaram o bot pelo nome? ("bot", "broetto", "robô"...)
 export const RE_NOME_BOT = /(^|[^a-z])(bot|botzinho|broetto|broettobot|robo|robozinho|robot)([^a-z]|$)/
@@ -118,7 +118,7 @@ export async function guard(ctx) {
   // ofendeu o bot (marcou, respondeu ou chamou de bot/broetto/robô) → advertência
   // Vale sempre, menos com /rage ligado (lá xingar o bot faz parte da zoeira). Palavrão solto não conta.
   if (g.advbot !== false && !g.rage && body && !body.startsWith('/')) {
-    if (falaComBot && temOfensaReal(body)) {
+    if (falaComBot && temOfensaReal(body, g)) {
       await advertir(ctx, sender, '🤖 ofendeu o bot')
       return true
     }
@@ -198,7 +198,7 @@ export async function advertir(ctx, alvo, motivo = '') {
     const faltam = g.maxadv - mb.adv
     await ctx.send(
       `⚠️ ${tag(alvo)} recebeu uma advertência (${mb.adv}/${g.maxadv})${motivo ? `\nMotivo: ${motivo}` : ''}\n\n` +
-        `📌 *Como funciona:* cada advertência fica registrada. Com ${g.maxadv} advertências a pessoa é *removida do grupo* automaticamente.\n` +
+        `📌 *Como funciona:* com ${g.maxadv} advertências a pessoa é *removida do grupo* automaticamente.${g.zerarAdvDiario !== false ? ' Elas zeram todo dia à meia-noite.' : ''}\n` +
         `${faltam === 1 ? '🚨 *Mais uma e você sai!*' : `Faltam ${faltam} pra remoção.`}\n` +
         `Só um admin tira advertência (/rmadv ou /zeraradv). Veja as suas com /advs`,
       [alvo],

@@ -8,7 +8,7 @@ import { games } from './games.js'
 import { electedBot } from './sessions.js'
 import { pick, norm, num, tag, bare, sameUser, findParticipant, dur, isPn } from './lib/utils.js'
 import { ROAST, RAGE, respostaRage, respostaCute, respostaNormal, respostaMidia, CUTE_PREFIXO } from './lib/content.js'
-import { aprender, fraseAprendida } from './lib/aprender.js'
+import { aprender, respostaAprendida, registrarFala } from './lib/aprender.js'
 import { imageToWebp, videoToWebp, addExif } from './lib/media.js'
 import { logger } from './bot.js'
 import { donoJid, registrarRepasse } from './commands/dono.js'
@@ -183,7 +183,7 @@ async function extras(ctx) {
   const direto = ctx.mentions.some((x) => ctx.bot.ids().some((i) => sameUser(i, x))) || !!ctx.quoted?.key?.fromMe
   const porNome = !direto && chamouBot(body) && g.interagir !== false
   const falouComigo = direto || chamouBot(body)
-  // aprende frases novas (rage/cute) com a conversa do grupo
+  // aprende o tempo todo com a conversa do grupo (frases, gírias, bordões)
   if (!games.has(ctx.jid)) try { aprender(ctx, { falouComigo }) } catch (e) { console.error('aprender:', e.message) }
   const modo = g.rage ? 'rage' : g.cute ? 'cute' : 'normal'
   if (!ctx.m.key.fromMe && !games.has(ctx.jid)) {
@@ -198,9 +198,15 @@ async function extras(ctx) {
       // mídia sem texto (figurinha, foto, áudio...) → resposta sobre a mídia; com texto → resposta pelo texto
       const temTexto = /[a-z]{2}/i.test((body || '').replace(/@\S+/g, ''))
       let resp = !temTexto ? respostaMidia(type, modo, ctx.nome) : null
-      if (!resp) resp = modo === 'normal' ? respostaNormal(body, ctx.nome)
-        : fraseAprendida(modo, body, ctx.nome) || (modo === 'rage' ? respostaRage(body, ctx.nome) : respostaCute(body, ctx.nome))
-      await ctx.reply(resp)
+      let ref = null
+      if (!resp) {
+        // o que o grupo ensinou (frases, gírias, bordões) ou as respostas prontas
+        const ap = respostaAprendida(g, modo, body, ctx.nome)
+        resp = ap?.texto || (modo === 'normal' ? respostaNormal(body, ctx.nome) : modo === 'rage' ? respostaRage(body, ctx.nome) : respostaCute(body, ctx.nome))
+        ref = ap?.ref
+      }
+      const enviada = await ctx.reply(resp)
+      registrarFala(ctx.jid, enviada?.key?.id, ref) // reforço: se o pessoal rir, a frase ganha peso
       return
     }
   }
