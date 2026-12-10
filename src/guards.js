@@ -117,7 +117,8 @@ export async function guard(ctx) {
 
   // ofendeu o bot (marcou, respondeu ou chamou de bot/broetto/robô) → advertência
   // Vale sempre, menos com /rage ligado (lá xingar o bot faz parte da zoeira). Palavrão solto não conta.
-  if (g.advbot !== false && !g.rage && body && !body.startsWith('/')) {
+  // só com /lovebot ligado (pega também as gírias de xingamento que o grupo ensinou)
+  if (g.lovebot && !g.rage && body && !body.startsWith('/')) {
     if (falaComBot && temOfensaReal(body, g)) {
       await advertir(ctx, sender, '🤖 ofendeu o bot')
       return true
