@@ -96,13 +96,18 @@ export async function guard(ctx) {
     }
   }
 
+  // com /rage ligado, falar com o bot (marcar, responder ou chamar de bot/broetto/robô) é zoeira liberada:
+  // pode xingar o bot à vontade, sem advertência e sem apagar (vale pro /lovebot, /advbot e anti-palavrão)
+  const falaComBot = ctx.mentions.some((x) => bot.ids().some((i) => sameUser(i, x))) || !!ctx.quoted?.key?.fromMe || chamouBot(body)
+  const zoeiraComBot = !!g.rage && !!body && falaComBot
+
   // amor aos admins e ao bot: xingou → apaga + advertência
   if ((g.loveadm || g.lovebot) && body && temOfensa(body)) {
     const alvos = [...ctx.mentions, ctx.quoted?.sender].filter(Boolean)
     const ehBot = (x) => bot.ids().some((i) => sameUser(i, x))
     const t = ` ${norm(body)} `
-    const xingouBot = g.lovebot && (alvos.some(ehBot) || !!ctx.quoted?.key?.fromMe || / (bot|robo|broetto) /.test(t))
-    const xingouAdm = g.loveadm && !xingouBot && (alvos.some((x) => !ehBot(x) && findParticipant(ctx.meta, [x])?.admin) || / (adm|adms|admin|admins|administrador|administradores) /.test(t))
+    const xingouBot = g.lovebot && !g.rage && (alvos.some(ehBot) || !!ctx.quoted?.key?.fromMe || / (bot|robo|broetto) /.test(t))
+    const xingouAdm = g.loveadm && !xingouBot && !(g.rage && falaComBot && !alvos.some((x) => !ehBot(x))) && (alvos.some((x) => !ehBot(x) && findParticipant(ctx.meta, [x])?.admin) || / (adm|adms|admin|admins|administrador|administradores) /.test(t))
     if (xingouBot || xingouAdm) {
       await apagar()
       await advertir(ctx, sender, xingouBot ? '🤖 xingou o bot. Aqui a gente ama o bot! 💖' : '🛡️ xingou um admin. Aqui a gente ama os ADMs! 💖')
@@ -113,8 +118,7 @@ export async function guard(ctx) {
   // ofendeu o bot (marcou, respondeu ou chamou de bot/broetto/robô) → advertência
   // Vale sempre, menos com /rage ligado (lá xingar o bot faz parte da zoeira). Palavrão solto não conta.
   if (g.advbot !== false && !g.rage && body && !body.startsWith('/')) {
-    const comBot = ctx.mentions.some((x) => bot.ids().some((i) => sameUser(i, x))) || !!ctx.quoted?.key?.fromMe || chamouBot(body)
-    if (comBot && temOfensaReal(body)) {
+    if (falaComBot && temOfensaReal(body)) {
       await advertir(ctx, sender, '🤖 ofendeu o bot')
       return true
     }
@@ -150,8 +154,8 @@ export async function guard(ctx) {
     }
   }
 
-  // palavrões
-  if (g.antipalavra && body) {
+  // palavrões (xingar o bot no modo rage não conta)
+  if (g.antipalavra && body && !zoeiraComBot) {
     const t = ` ${norm(body).replace(/[^a-z0-9\s-]/g, ' ')} `
     const lista = [...PALAVROES, ...g.palavras].map(norm)
     if (lista.some((p) => t.includes(` ${p} `))) {
@@ -159,7 +163,7 @@ export async function guard(ctx) {
       await ctx.send(`🤐 ${tag(sender)}, olha a boca!`, [sender])
       return true
     }
-  } else if (g.palavras.length && body) {
+  } else if (g.palavras.length && body && !zoeiraComBot) {
     const t = ` ${norm(body).replace(/[^a-z0-9\s-]/g, ' ')} `
     if (g.palavras.map(norm).some((p) => t.includes(` ${p} `))) { await apagar(); return true }
   }
